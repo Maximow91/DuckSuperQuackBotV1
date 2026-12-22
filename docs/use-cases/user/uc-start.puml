@@ -1,0 +1,28 @@
+@startuml UC_Start
+' Источник: docs/specs/01-currency-exchange.md — FR-1, FR-1.4, FR-2, FR-2.1, AC-1; docs/specs/02-weather.md — FR-3, AC-7; docs/specs/03-duck.md — FR-3, AC-6; docs/specs/04-joke.md — FR-3, AC-9; docs/specs/05-dog.md — FR-3, AC-7; docs/specs/06-translate.md — FR-3, AC-10
+title Сценарий — Знакомство с ботом (/start)
+actor "Пользователь" as user
+participant "Бот" as bot
+
+user -> bot : Отправляет /start
+activate bot
+alt Сообщение отправлено от имени пользователя
+    bot --> user : "👋 Привет, Аня! Я умею конвертировать валюты, показывать погоду, присылать фото уток и собак, шутить и переводить с русского на английский.\nПопробуй, например:\n/convert 100 USD EUR\n/weather Минск\n/duck\n/joke programming\n/dog\n/translate Привет, как дела?"
+else От имени группы или канала, или у отправителя нет имени
+    bot --> user : "👋 Привет! …"
+end
+deactivate bot
+
+note right of bot
+    Пользователь сразу видит все шесть возможностей
+    и готовый пример каждой команды.
+    Обращение — только по имени, без фамилии.
+    От имени группы или канала (анонимный
+    администратор) или без имени в профиле —
+    без имени (согласовано с заказчиком).
+    Команда работает в любом регистре (/START)
+    и с именем бота в группах (/start@bot).
+    Исправленное сообщение — как новое,
+    ответ приходит реплаем на него.
+end note
+@enduml

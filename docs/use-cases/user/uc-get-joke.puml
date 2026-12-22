@@ -1,0 +1,43 @@
+@startuml UC_GetJoke
+' Источник: docs/specs/04-joke.md — FR-1, FR-2, FR-2.1…FR-2.9, §6, NFR-2, NFR-3, AC-1…AC-8, AC-12…AC-16; docs/specs/01-currency-exchange.md — FR-1.3, FR-1.4
+title Сценарий — Случайная шутка (/joke)
+actor "Пользователь" as user
+participant "Бот" as bot
+
+user -> bot : Отправляет /joke или /joke programming
+activate bot
+alt Лишние слова после категории или в категории не только латинские буквы
+    bot --> user : "🤔 Не понял запрос.\nФормат: /joke или /joke <категория>\nКатегории: Misc, Programming, Pun, Spooky, Christmas\nНапример: /joke programming"
+else Запрос корректный: без категории или с одной категорией
+    alt Сервис прислал шутку из одной части
+        bot --> user : "😄 I've got a really good UDP joke to tell you but I don't know if you'll get it."
+    else Сервис прислал шутку из двух частей
+        bot --> user : "😄 What do you call a pile of kittens?\n\nA meowntain."
+    else Категория указана, но шуток в ней нет: неизвестная категория или в ней нет безопасных шуток (dark)
+        bot --> user : "❌ Не нашёл шуток в категории «foo».\nФормат: /joke или /joke <категория>\nКатегории: Misc, Programming, Pun, Spooky, Christmas\nНапример: /joke programming"
+    else Сервис шуток недоступен, не ответил за 5 секунд, ответил ошибкой или не нашёл шуток для /joke без категории
+        bot --> user : "⚠️ Сервис шуток сейчас недоступен, попробуй позже."
+    end
+end
+deactivate bot
+
+note right of bot
+    Без категории — шутка из любой категории.
+    Категория — одно слово из латинских букв,
+    регистр не важен (programming, PROGRAMMING).
+    Несколько категорий нельзя (pun,spooky).
+    Список категорий проверяет сервис шуток:
+    any и синонимы (coding → Programming) работают.
+    Шутки только безопасные.
+    Текст шутки — как есть, на английском,
+    с переносами строк, без перевода.
+    Категория в ответе «Не нашёл» — так,
+    как её написал пользователь (/joke FOO → «FOO»).
+    Регистр команды, имя бота в группах
+    и лишние пробелы не влияют на результат
+    (/Joke@bot PROGRAMMING).
+    Ответ — не дольше нескольких секунд.
+    Исправленное сообщение — как новое,
+    ответ приходит реплаем на него.
+end note
+@enduml

@@ -1,0 +1,29 @@
+@startuml component-dog
+!include <C4/C4_Component>
+
+title DuckSuperQuackBot: Components, /dog scenario
+
+skinparam nodesep 60
+skinparam ranksep 70
+
+System_Ext(telegram, "Telegram Bot API", "api.telegram.org, downloads the photo by its URL (up to 5 MB)")
+System_Ext(dogs, "Dog CEO", "dog.ceo/api, photos on images.dog.ceo")
+
+Container_Boundary(app, "HTTP application (Node.js + Hono)") {
+  Component(router, "telegramWebhookRouter", "presentation, Hono sub-router", "On /dog calls the use case, the argument is ignored; replyToMessageId is the id of an edited message, null for a new one")
+  Component(presenter, "getDogPhotoPresenter", "presentation, presenter", "unavailable(), photoNotSent() → text")
+  Component(useCase, "getDogPhotoUseCase", "application", "execute({ chatId, replyToMessageId }): gets a photo URL and sends the photo without a caption; if the dog service fails, sends the 'unavailable' message; if Telegram refuses the photo, sends the 'photo not sent' message")
+  Component(dogClient, "dogApiClient", "adapters", "getRandomPhotoUrl() → url; throws unless a 2xx with status 'success' and an https:// URL in message")
+  Component(telegramClient, "telegramApiClient", "adapters", "sendPhoto(chatId, photoUrl, caption, replyToMessageId): no caption when null, throws if Telegram refuses; sendMessage(chatId, text, replyToMessageId)")
+}
+
+Rel(router, useCase, "execute({ chatId, replyToMessageId })")
+Rel(useCase, presenter, "unavailable / photoNotSent", "temporary upward import")
+Rel(useCase, dogClient, "getRandomPhotoUrl()")
+Rel(useCase, telegramClient, "sendPhoto, sendMessage")
+Rel(dogClient, dogs, "GET /breeds/image/random", "HTTPS, JSON")
+Rel(telegramClient, telegram, "sendPhoto, sendMessage", "HTTPS, JSON")
+Rel(telegram, dogs, "Downloads the photo by URL", "HTTPS")
+
+SHOW_LEGEND()
+@enduml

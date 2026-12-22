@@ -1,0 +1,59 @@
+@startuml component
+!include <C4/C4_Component>
+
+title DuckSuperQuackBot: Components, overview (HTTP application)
+
+skinparam nodesep 60
+skinparam ranksep 80
+
+System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
+System_Ext(render, "Render", "Health checks of the web service")
+
+Container_Boundary(app, "HTTP application (Node.js + Hono)") {
+  Component(index, "index.mjs", "Entry point", "serve on PORT, then setWebhook(public URL + /telegram/webhook); if setWebhook fails, logs the error and keeps serving")
+
+  Component(httpApp, "httpApp", "presentation, Hono", "Mounts routers with route('/telegram') and route('/health'), unknown path: 404 Not Found")
+  Component(health, "healthRouter", "presentation, Hono sub-router", "GET /: 200 { status: 'ok' }; no secret, no use case, no external calls")
+  Component(router, "telegramWebhookRouter", "presentation, Hono sub-router", "POST /webhook: checks the secret (otherwise 401), handles edited messages like new ones (reply to the edited one), splits the text into a command and an argument, parses the argument into typed values (null if missing or unparsable), picks a use case; after the secret check always answers 200 and logs errors, so Telegram does not resend the update")
+
+  Component(start, "startUseCase", "application", "Scenario /start: greeting. See component-simple-replies")
+  Component(unknown, "unknownCommandUseCase", "application", "Default reply with the list of commands. See component-simple-replies")
+  Component(getWeather, "getWeatherUseCase", "application", "Scenario /weather: current weather. See component-weather")
+  Component(convert, "convertCurrencyUseCase", "application", "Scenario /convert: currency conversion. See component-convert")
+  Component(getDuck, "getDuckPhotoUseCase", "application", "Scenario /duck: random duck photo. See component-duck")
+  Component(getJoke, "getJokeUseCase", "application", "Scenario /joke: random joke, optionally from a category. See component-joke")
+  Component(getDog, "getDogPhotoUseCase", "application", "Scenario /dog: random dog photo. See component-dog")
+  Component(translate, "translateTextUseCase", "application", "Scenario /translate: translation from Russian into English. See component-translate")
+
+  Component(telegramClient, "telegramApiClient", "adapters", "getUpdates, sendMessage, sendPhoto (with or without a caption), setWebhook; can send a reply to a given message")
+}
+
+Rel_D(telegram, httpApp, "POST /telegram/webhook", "HTTPS")
+Rel_R(index, httpApp, "serve({ fetch: httpApp.fetch })")
+Rel_D(index, telegramClient, "setWebhook(webhookUrl)")
+Rel_D(httpApp, router, "route('/telegram')")
+Rel_D(httpApp, health, "route('/health')")
+Rel_D(render, httpApp, "GET /health", "HTTPS")
+
+Rel_D(router, start, "/start")
+Rel_D(router, unknown, "anything else")
+Rel_D(router, getWeather, "/weather")
+Rel_D(router, convert, "/convert")
+Rel_D(router, getDuck, "/duck")
+Rel_D(router, getJoke, "/joke")
+Rel_D(router, getDog, "/dog")
+Rel_D(router, translate, "/translate")
+
+Rel_D(start, telegramClient, "sendMessage")
+Rel_D(unknown, telegramClient, "sendMessage")
+Rel_D(getWeather, telegramClient, "sendMessage")
+Rel_D(convert, telegramClient, "sendMessage")
+Rel_D(getDuck, telegramClient, "sendPhoto, sendMessage")
+Rel_D(getJoke, telegramClient, "sendMessage")
+Rel_D(getDog, telegramClient, "sendPhoto, sendMessage")
+Rel_D(translate, telegramClient, "sendMessage")
+
+Rel_D(telegramClient, telegram, "Bot API", "HTTPS, JSON")
+
+SHOW_LEGEND()
+@enduml

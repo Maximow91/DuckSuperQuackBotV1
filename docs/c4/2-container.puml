@@ -1,0 +1,37 @@
+@startuml container
+!include <C4/C4_Container>
+
+title DuckSuperQuackBot: Containers (production)
+
+skinparam nodesep 70
+skinparam ranksep 90
+
+Person(user, "Telegram user", "Sends commands to the bot in the messenger")
+
+System_Ext(telegram, "Telegram", "Messenger and Bot API (api.telegram.org)")
+
+System_Boundary(bot, "DuckSuperQuackBot") {
+  Container(app, "HTTP application", "Node.js 24, Hono, @hono/node-server", "Receives the webhook over HTTPS, runs the commands and replies through the Bot API; registers its webhook on startup")
+}
+
+System_Ext(weather, "WeatherAPI.com", "Current weather by city, requires an API key")
+System_Ext(frankfurter, "Frankfurter", "Currency exchange rates, no key")
+System_Ext(ducks, "random-d.uk", "Random duck photos, no key")
+System_Ext(jokes, "JokeAPI", "Random safe jokes in English, no key")
+System_Ext(dogs, "Dog CEO", "Random dog photos, no key")
+System_Ext(workersAi, "Cloudflare Workers AI", "Language model Mistral Small 3.1, translates Russian into English, free daily limit")
+
+Rel(user, telegram, "Sends a command, receives the reply", "Telegram client")
+Rel_D(telegram, app, "Delivers the update with the secret in a header", "HTTPS POST /telegram/webhook")
+Rel_U(app, telegram, "setWebhook, sendMessage, sendPhoto", "HTTPS, JSON")
+Rel(app, weather, "GET /v1/current.json", "HTTPS, JSON")
+Rel(app, frankfurter, "GET /v2/rate/{base}/{quote}", "HTTPS, JSON")
+Rel(app, ducks, "GET /api/v2/random", "HTTPS, JSON")
+Rel(app, jokes, "GET /joke/{category}?safe-mode", "HTTPS, JSON")
+Rel(app, dogs, "GET /api/breeds/image/random", "HTTPS, JSON")
+Rel(app, workersAi, "POST /client/v4/accounts/{account}/ai/run/{model}", "HTTPS, JSON")
+Rel(telegram, ducks, "Downloads the photo by URL", "HTTPS")
+Rel(telegram, dogs, "Downloads the photo by URL", "HTTPS")
+
+SHOW_LEGEND()
+@enduml

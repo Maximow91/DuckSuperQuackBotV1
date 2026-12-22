@@ -1,0 +1,28 @@
+@startuml component-joke
+!include <C4/C4_Component>
+
+title DuckSuperQuackBot: Components, /joke scenario
+
+skinparam nodesep 60
+skinparam ranksep 70
+
+System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
+System_Ext(jokes, "JokeAPI", "v2.jokeapi.dev")
+
+Container_Boundary(app, "HTTP application (Node.js + Hono)") {
+  Component(router, "telegramWebhookRouter", "presentation, Hono sub-router", "On /joke passes the rest of the text as { category } with spaces collapsed, null if empty; replyToMessageId is the id of an edited message, null for a new one")
+  Component(presenter, "getJokePresenter", "presentation, presenter", "joke(joke) → '😄 ' + text, or setup, empty line, delivery; invalidRequest(), notFound(category), unavailable() → reply text; owns the format hint with the category list")
+  Component(useCase, "getJokeUseCase", "application", "execute({ chatId, replyToMessageId, category }): null category means any; checks the business rule that a category is one word of Latin letters, gets a safe joke, sends the reply chosen by the outcome")
+  Component(jokeClient, "jokeApiClient", "adapters", "getJoke(category, safeMode) → { category, type: 'single', text } or { category, type: 'twopart', setup, delivery }; null category → Any; null if no joke matches (400, code 106)")
+  Component(telegramClient, "telegramApiClient", "adapters", "sendMessage(chatId, text, replyToMessageId): a reply when replyToMessageId is given")
+}
+
+Rel(router, useCase, "execute({ chatId, replyToMessageId, category })")
+Rel(useCase, presenter, "joke / invalidRequest / notFound / unavailable", "temporary upward import")
+Rel(useCase, jokeClient, "getJoke(category, safeMode)")
+Rel(useCase, telegramClient, "sendMessage")
+Rel(jokeClient, jokes, "GET /joke/{category}?safe-mode", "HTTPS, JSON")
+Rel(telegramClient, telegram, "sendMessage", "HTTPS, JSON")
+
+SHOW_LEGEND()
+@enduml

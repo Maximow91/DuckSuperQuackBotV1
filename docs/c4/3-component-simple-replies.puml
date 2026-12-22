@@ -1,0 +1,29 @@
+@startuml component-simple-replies
+!include <C4/C4_Component>
+
+title DuckSuperQuackBot: Components, /start and the default reply
+
+skinparam nodesep 60
+skinparam ranksep 70
+
+System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
+
+Container_Boundary(app, "HTTP application (Node.js + Hono)") {
+  Component(router, "telegramWebhookRouter", "presentation, Hono sub-router", "On /start passes the sender's first name (null for a group or channel sender); unknown commands, plain text and private messages without text go to the default reply; replyToMessageId is the id of an edited message, null for a new one")
+  Component(startPresenter, "startPresenter", "presentation, presenter", "greeting(firstName) → greeting with examples of /convert, /weather, /duck, /joke, /dog and /translate")
+  Component(unknownPresenter, "unknownCommandPresenter", "presentation, presenter", "commandList() → the list of commands without /start")
+  Component(start, "startUseCase", "application", "execute({ chatId, replyToMessageId, firstName }): sends the greeting")
+  Component(unknown, "unknownCommandUseCase", "application", "execute({ chatId, replyToMessageId }): sends the list of commands")
+  Component(telegramClient, "telegramApiClient", "adapters", "sendMessage(chatId, text, replyToMessageId): a reply when replyToMessageId is given")
+}
+
+Rel(router, start, "/start: execute({ chatId, replyToMessageId, firstName })")
+Rel(router, unknown, "anything else: execute({ chatId, replyToMessageId })")
+Rel(start, startPresenter, "greeting", "temporary upward import")
+Rel(unknown, unknownPresenter, "commandList", "temporary upward import")
+Rel(start, telegramClient, "sendMessage")
+Rel(unknown, telegramClient, "sendMessage")
+Rel(telegramClient, telegram, "sendMessage", "HTTPS, JSON")
+
+SHOW_LEGEND()
+@enduml

@@ -1,0 +1,28 @@
+@startuml component-duck
+!include <C4/C4_Component>
+
+title DuckSuperQuackBot: Components, /duck scenario
+
+skinparam nodesep 60
+skinparam ranksep 70
+
+System_Ext(telegram, "Telegram Bot API", "api.telegram.org, downloads the photo by its URL")
+System_Ext(ducks, "random-d.uk", "random-d.uk/api/v2")
+
+Container_Boundary(app, "HTTP application (Node.js + Hono)") {
+  Component(router, "telegramWebhookRouter", "presentation, Hono sub-router", "On /duck calls the use case, the argument is ignored; replyToMessageId is the id of an edited message, null for a new one")
+  Component(presenter, "getDuckPhotoPresenter", "presentation, presenter", "caption(), unavailable() → text")
+  Component(useCase, "getDuckPhotoUseCase", "application", "execute({ chatId, replyToMessageId }): gets a photo URL and sends the photo with a caption; if the duck service or Telegram fails, sends the 'unavailable' message")
+  Component(duckClient, "duckApiClient", "adapters", "getRandomPhotoUrl() → url")
+  Component(telegramClient, "telegramApiClient", "adapters", "sendPhoto(chatId, photoUrl, caption, replyToMessageId): no caption when null, throws if Telegram refuses; sendMessage(chatId, text, replyToMessageId)")
+}
+
+Rel(router, useCase, "execute({ chatId, replyToMessageId })")
+Rel(useCase, presenter, "caption / unavailable", "temporary upward import")
+Rel(useCase, duckClient, "getRandomPhotoUrl()")
+Rel(useCase, telegramClient, "sendPhoto, sendMessage")
+Rel(duckClient, ducks, "GET /random?type=jpg", "HTTPS, JSON")
+Rel(telegramClient, telegram, "sendPhoto, sendMessage", "HTTPS, JSON")
+
+SHOW_LEGEND()
+@enduml

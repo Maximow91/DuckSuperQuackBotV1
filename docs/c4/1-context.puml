@@ -1,0 +1,31 @@
+@startuml context
+!include <C4/C4_Context>
+
+title DuckSuperQuackBot: System Context
+
+Person(user, "Telegram user", "Sends commands and other messages to the bot, may edit them")
+
+System(bot, "DuckSuperQuackBot", "Converts currencies, shows the weather, sends duck photos, dog photos and jokes, translates from Russian into English; answers any other text message, and a sticker or photo in a private chat, with the list of commands")
+
+System_Ext(telegram, "Telegram", "Messenger and Bot API (api.telegram.org)")
+System_Ext(weather, "WeatherAPI.com", "Current weather by city, requires an API key")
+System_Ext(frankfurter, "Frankfurter", "Currency exchange rates, no key")
+System_Ext(ducks, "random-d.uk", "Random duck photos, no key")
+System_Ext(jokes, "JokeAPI", "Random safe jokes in English, no key")
+System_Ext(dogs, "Dog CEO", "Random dog photos, no key")
+System_Ext(workersAi, "Cloudflare Workers AI", "Language model Mistral Small 3.1, translates Russian into English, free daily limit")
+
+Rel(user, telegram, "Sends a command, receives the reply", "Telegram client")
+Rel(telegram, bot, "Delivers the update", "HTTPS POST /telegram/webhook")
+Rel(bot, telegram, "Registers the webhook, sends messages and photos", "HTTPS, Bot API")
+Rel(bot, weather, "Gets the current weather", "HTTPS, JSON")
+Rel(bot, frankfurter, "Gets the rate between two currencies and its date", "HTTPS, JSON")
+Rel(bot, ducks, "Gets a photo URL", "HTTPS, JSON")
+Rel(bot, jokes, "Gets a random joke, optionally from a category", "HTTPS, JSON")
+Rel(bot, dogs, "Gets a photo URL", "HTTPS, JSON")
+Rel(bot, workersAi, "Gets the English translation of a Russian text", "HTTPS, JSON")
+Rel(telegram, ducks, "Downloads the photo by URL", "HTTPS")
+Rel(telegram, dogs, "Downloads the photo by URL", "HTTPS")
+
+SHOW_LEGEND()
+@enduml

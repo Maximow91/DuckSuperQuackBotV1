@@ -1,0 +1,28 @@
+@startuml component-weather
+!include <C4/C4_Component>
+
+title DuckSuperQuackBot: Components, /weather scenario
+
+skinparam nodesep 60
+skinparam ranksep 70
+
+System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
+System_Ext(weather, "WeatherAPI.com", "api.weatherapi.com")
+
+Container_Boundary(app, "HTTP application (Node.js + Hono)") {
+  Component(router, "telegramWebhookRouter", "presentation, Hono sub-router", "On /weather passes the rest of the text as { city }, null if empty; replyToMessageId is the id of an edited message, null for a new one")
+  Component(presenter, "getWeatherPresenter", "presentation, presenter", "currentWeather(...), cityMissing(), cityTooLong(), cityNotFound(city), unavailable() → reply text; owns the format hint")
+  Component(useCase, "getWeatherUseCase", "application", "execute({ chatId, replyToMessageId, city }): checks the city is given and not too long, gets the weather in Russian, sends the reply chosen by the outcome")
+  Component(weatherClient, "weatherApiClient", "adapters", "getCurrentWeather(city, language) → place, local time and current conditions, null if the city is not found (code 1006)")
+  Component(telegramClient, "telegramApiClient", "adapters", "sendMessage(chatId, text, replyToMessageId): a reply when replyToMessageId is given")
+}
+
+Rel(router, useCase, "execute({ chatId, replyToMessageId, city })")
+Rel(useCase, presenter, "currentWeather / cityMissing / cityTooLong / cityNotFound / unavailable", "temporary upward import")
+Rel(useCase, weatherClient, "getCurrentWeather(city, language)")
+Rel(useCase, telegramClient, "sendMessage")
+Rel(weatherClient, weather, "GET /v1/current.json", "HTTPS, JSON")
+Rel(telegramClient, telegram, "sendMessage", "HTTPS, JSON")
+
+SHOW_LEGEND()
+@enduml

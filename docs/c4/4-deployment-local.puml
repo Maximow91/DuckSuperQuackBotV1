@@ -1,0 +1,53 @@
+@startuml deployment-local
+!include <C4/C4_Deployment>
+
+title DuckSuperQuackBot: Deployment (local development)
+
+Deployment_Node(mac, "Developer's MacBook", "macOS, arm64") {
+  Deployment_Node(node, "Node.js", "v20+, pnpm start process") {
+    Container(app, "HTTP application", "Hono, @hono/node-server", "Listens on port 3002")
+  }
+  Deployment_Node(cfd, "cloudflared", "Homebrew, pnpm run tunnel process") {
+    Container(tunnel, "Tunnel agent", "cloudflared", "Quick Tunnel without an account, forwards requests to localhost:3002")
+  }
+}
+
+Deployment_Node(cf, "Cloudflare", "Global edge network") {
+  Container_Ext(edge, "trycloudflare.com", "Quick Tunnel", "Random HTTPS address, changes on every tunnel start")
+}
+
+Deployment_Node(tg, "Telegram", "Telegram cloud") {
+  Container_Ext(botApi, "Bot API", "api.telegram.org", "Stores the webhook address and the secret, delivers updates")
+}
+
+Deployment_Node(data, "Data services", "Public internet APIs") {
+  Container_Ext(weather, "WeatherAPI.com", "api.weatherapi.com", "Current weather, requires an API key")
+  Container_Ext(frankfurter, "Frankfurter", "api.frankfurter.dev", "Currency exchange rates, no key")
+  Container_Ext(ducks, "random-d.uk", "random-d.uk/api/v2", "Random duck photos, no key")
+  Container_Ext(jokes, "JokeAPI", "v2.jokeapi.dev", "Random safe jokes, no key")
+  Container_Ext(dogs, "Dog CEO", "dog.ceo/api, images.dog.ceo", "Random dog photos, no key")
+  Container_Ext(workersAi, "Cloudflare Workers AI", "api.cloudflare.com", "Model mistral-small-3.1-24b-instruct, translation from Russian into English, free daily limit")
+}
+
+Rel(tunnel, edge, "Opens the connection from inside", "QUIC, outbound port 7844")
+Rel(botApi, edge, "Update", "HTTPS POST /telegram/webhook")
+Rel(edge, tunnel, "Passes the request", "over the open connection")
+Rel(tunnel, app, "Forwards the request", "HTTP, localhost:3002")
+Rel(app, botApi, "setWebhook, sendMessage, sendPhoto", "HTTPS, JSON")
+Rel(app, weather, "GET /v1/current.json", "HTTPS, JSON")
+Rel(app, frankfurter, "GET /v2/rate/{base}/{quote}", "HTTPS, JSON")
+Rel(app, ducks, "GET /api/v2/random", "HTTPS, JSON")
+Rel(app, jokes, "GET /joke/{category}?safe-mode", "HTTPS, JSON")
+Rel(app, dogs, "GET /api/breeds/image/random", "HTTPS, JSON")
+Rel(app, workersAi, "POST /client/v4/accounts/{account}/ai/run/{model}", "HTTPS, JSON")
+Rel(botApi, ducks, "Downloads the photo by URL", "HTTPS")
+Rel(botApi, dogs, "Downloads the photo by URL", "HTTPS")
+
+note as webhookNote
+After each tunnel start, set its address as the public URL and restart the server.
+
+Telegram keeps one webhook per bot, so local development uses a separate dev bot with its own token. The production bot's webhook on Render stays unchanged.
+end note
+
+SHOW_LEGEND()
+@enduml
