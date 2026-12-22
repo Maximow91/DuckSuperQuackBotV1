@@ -7,12 +7,13 @@ skinparam nodesep 70
 skinparam ranksep 90
 
 Person(user, "Telegram user", "Sends commands to the bot in the messenger")
-Person(developer, "Developer", "Deploys the functions and registers the webhook")
+Person(developer, "Developer", "Deploys the functions, registers the webhook, checks that the bot runs on Supabase")
 
 System_Ext(telegram, "Telegram", "Messenger and Bot API (api.telegram.org)")
 
 System_Boundary(bot, "DuckSuperQuackBot") {
-  Container(webhook, "telegram-webhook", "Supabase Edge Function, Deno, TypeScript", "Receives the webhook over HTTPS, runs the commands and replies through the Bot API; GET .../health answers 200 when the function is up")
+  Container(webhook, "telegram-webhook", "Supabase Edge Function, Deno, TypeScript", "Receives the webhook over HTTPS, runs the commands and replies through the Bot API")
+  Container(health, "health", "Supabase Edge Function, Deno, TypeScript", "GET answers 200 { status: 'ok' } when the function is up; no secret, no external calls")
   Container(setWebhook, "set-webhook", "Supabase Edge Function, Deno, TypeScript", "Called by the developer after a deploy: checks that the required configuration is present and registers the webhook of telegram-webhook with the secret")
 }
 
@@ -25,6 +26,7 @@ System_Ext(workersAi, "Cloudflare Workers AI", "Language model Mistral Small 3.1
 
 Rel(user, telegram, "Sends a command, receives the reply", "Telegram client")
 Rel(developer, setWebhook, "Registers the webhook", "HTTPS POST /functions/v1/set-webhook")
+Rel(developer, health, "Checks that the bot is up", "HTTPS GET /functions/v1/health")
 Rel_D(telegram, webhook, "Delivers the update with the secret in a header", "HTTPS POST /functions/v1/telegram-webhook")
 Rel_U(webhook, telegram, "sendMessage, sendPhoto", "HTTPS, JSON")
 Rel_U(setWebhook, telegram, "setWebhook", "HTTPS, JSON")

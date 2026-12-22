@@ -1,0 +1,20 @@
+@startuml component-health
+!include <C4/C4_Component>
+
+title DuckSuperQuackBot: Components, Edge Function health
+
+skinparam nodesep 60
+skinparam ranksep 70
+
+Person_Ext(checker, "Health check caller", "Developer or an external uptime monitor; Supabase does not run health checks itself")
+
+Container_Boundary(app, "Edge Function health (Deno, TypeScript)") {
+  Component(index, "index.ts", "Entry point, withSupabase with auth 'none'", "Passes every request to healthRouter")
+  Component(health, "healthRouter", "presentation", "handle(req): GET → 200 { status: 'ok' }, other methods → 405; no secret, no configuration, no use case, no external calls")
+}
+
+Rel(checker, index, "GET /functions/v1/health", "HTTPS")
+Rel(index, health, "handle(req)")
+
+SHOW_LEGEND()
+@enduml

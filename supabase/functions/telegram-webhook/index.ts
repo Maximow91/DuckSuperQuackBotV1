@@ -3,10 +3,6 @@ import "@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "@supabase/server";
 import { config } from "../../src/config.ts";
 import { telegramWebhookRouter } from "../../src/presentation/telegram-webhook-router.ts";
-import { healthRouter } from "../../src/presentation/health-router.ts";
-
-const webhookPath = "/telegram-webhook";
-const healthPath = "/telegram-webhook/health";
 
 const missing = config.findMissing();
 
@@ -18,22 +14,6 @@ if (missing.length > 0) {
 }
 
 async function handleRequest(req: Request): Promise<Response> {
-  const { pathname } = new URL(req.url);
-
-  if (pathname.endsWith(healthPath)) {
-    return healthRouter.handle(req);
-  }
-
-  if (pathname.endsWith(webhookPath)) {
-    return await handleWebhook(req);
-  }
-
-  return Response.json({ message: "Not Found ☕", code: "404" }, {
-    status: 404,
-  });
-}
-
-async function handleWebhook(req: Request): Promise<Response> {
   if (req.method !== "POST") {
     return Response.json(
       { message: "Method Not Allowed" },

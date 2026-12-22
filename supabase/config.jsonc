@@ -513,6 +513,12 @@
       "verify_jwt": false,
       "import_map": "./functions/set-webhook/deno.json",
       "entrypoint": "./functions/set-webhook/index.ts"
+    },
+    "health": {
+      "enabled": true,
+      "verify_jwt": false,
+      "import_map": "./functions/health/deno.json",
+      "entrypoint": "./functions/health/index.ts"
     }
   }
 }

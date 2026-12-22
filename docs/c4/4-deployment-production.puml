@@ -12,9 +12,10 @@ Deployment_Node(github, "GitHub", "Git hosting") {
 }
 
 Deployment_Node(supabase, "Supabase", "Supabase Cloud project") {
-  Container_Ext(gateway, "Edge Functions gateway", "<project-ref>.supabase.co/functions/v1", "Terminates TLS, routes /functions/v1/<name>/* to the function; JWT verification is off for both functions (verify_jwt = false)")
+  Container_Ext(gateway, "Edge Functions gateway", "<project-ref>.supabase.co/functions/v1", "Terminates TLS, routes /functions/v1/<name>/* to the function; JWT verification is off for all functions (verify_jwt = false)")
   Deployment_Node(runtime, "Supabase Edge Runtime", "Deno isolates, started on demand") {
-    Container(webhook, "telegram-webhook", "Edge Function, TypeScript", "Bot webhook and GET .../health")
+    Container(webhook, "telegram-webhook", "Edge Function, TypeScript", "Bot webhook")
+    Container(health, "health", "Edge Function, TypeScript", "GET → 200 { status: 'ok' }")
     Container(setWebhook, "set-webhook", "Edge Function, TypeScript", "Registers the webhook of telegram-webhook")
   }
 }
@@ -33,11 +34,13 @@ Deployment_Node(data, "Data services", "Public internet APIs") {
 }
 
 Rel(mac, repo, "git push", "HTTPS")
-Rel(cli, runtime, "Deploys telegram-webhook and set-webhook", "Supabase Management API")
+Rel(cli, runtime, "Deploys telegram-webhook, set-webhook and health", "Supabase Management API")
 Rel(mac, gateway, "Registers the webhook after a deploy", "HTTPS POST /functions/v1/set-webhook")
 Rel(botApi, gateway, "Update", "HTTPS POST /functions/v1/telegram-webhook")
 Rel(gateway, webhook, "Forwards the request")
 Rel(gateway, setWebhook, "Forwards the request")
+Rel(gateway, health, "Forwards the request")
+Rel(mac, gateway, "Checks that the bot is up", "HTTPS GET /functions/v1/health")
 Rel(setWebhook, botApi, "setWebhook", "HTTPS, JSON")
 Rel(webhook, botApi, "sendMessage, sendPhoto", "HTTPS, JSON")
 Rel(webhook, weather, "GET /v1/current.json", "HTTPS, JSON")
