@@ -1,0 +1,11 @@
+# Secrets: .env, .env.local, .env.keys, supabase/functions/.env and similar
+.env
+.env.*
+!.env.example
+
+# Supabase CLI local state
+supabase/.branches
+supabase/.temp
+
+# OS
+.DS_Store
