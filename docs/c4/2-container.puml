@@ -7,11 +7,13 @@ skinparam nodesep 70
 skinparam ranksep 90
 
 Person(user, "Telegram user", "Sends commands to the bot in the messenger")
+Person(developer, "Developer", "Deploys the functions and registers the webhook")
 
 System_Ext(telegram, "Telegram", "Messenger and Bot API (api.telegram.org)")
 
 System_Boundary(bot, "DuckSuperQuackBot") {
-  Container(app, "HTTP application", "Node.js 24, Hono, @hono/node-server", "Receives the webhook over HTTPS, runs the commands and replies through the Bot API; registers its webhook on startup")
+  Container(webhook, "telegram-webhook", "Supabase Edge Function, Deno, TypeScript", "Receives the webhook over HTTPS, runs the commands and replies through the Bot API; GET .../health answers 200 when the function is up")
+  Container(setWebhook, "set-webhook", "Supabase Edge Function, Deno, TypeScript", "Called by the developer after a deploy: checks that the required configuration is present and registers the webhook of telegram-webhook with the secret")
 }
 
 System_Ext(weather, "WeatherAPI.com", "Current weather by city, requires an API key")
@@ -22,14 +24,16 @@ System_Ext(dogs, "Dog CEO", "Random dog photos, no key")
 System_Ext(workersAi, "Cloudflare Workers AI", "Language model Mistral Small 3.1, translates Russian into English, free daily limit")
 
 Rel(user, telegram, "Sends a command, receives the reply", "Telegram client")
-Rel_D(telegram, app, "Delivers the update with the secret in a header", "HTTPS POST /telegram/webhook")
-Rel_U(app, telegram, "setWebhook, sendMessage, sendPhoto", "HTTPS, JSON")
-Rel(app, weather, "GET /v1/current.json", "HTTPS, JSON")
-Rel(app, frankfurter, "GET /v2/rate/{base}/{quote}", "HTTPS, JSON")
-Rel(app, ducks, "GET /api/v2/random", "HTTPS, JSON")
-Rel(app, jokes, "GET /joke/{category}?safe-mode", "HTTPS, JSON")
-Rel(app, dogs, "GET /api/breeds/image/random", "HTTPS, JSON")
-Rel(app, workersAi, "POST /client/v4/accounts/{account}/ai/run/{model}", "HTTPS, JSON")
+Rel(developer, setWebhook, "Registers the webhook", "HTTPS POST /functions/v1/set-webhook")
+Rel_D(telegram, webhook, "Delivers the update with the secret in a header", "HTTPS POST /functions/v1/telegram-webhook")
+Rel_U(webhook, telegram, "sendMessage, sendPhoto", "HTTPS, JSON")
+Rel_U(setWebhook, telegram, "setWebhook", "HTTPS, JSON")
+Rel(webhook, weather, "GET /v1/current.json", "HTTPS, JSON")
+Rel(webhook, frankfurter, "GET /v2/rate/{base}/{quote}", "HTTPS, JSON")
+Rel(webhook, ducks, "GET /api/v2/random", "HTTPS, JSON")
+Rel(webhook, jokes, "GET /joke/{category}?safe-mode", "HTTPS, JSON")
+Rel(webhook, dogs, "GET /api/breeds/image/random", "HTTPS, JSON")
+Rel(webhook, workersAi, "POST /client/v4/accounts/{account}/ai/run/{model}", "HTTPS, JSON")
 Rel(telegram, ducks, "Downloads the photo by URL", "HTTPS")
 Rel(telegram, dogs, "Downloads the photo by URL", "HTTPS")
 

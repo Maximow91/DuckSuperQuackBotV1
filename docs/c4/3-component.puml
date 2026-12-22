@@ -1,20 +1,19 @@
 @startuml component
 !include <C4/C4_Component>
 
-title DuckSuperQuackBot: Components, overview (HTTP application)
+title DuckSuperQuackBot: Components, overview (Edge Function telegram-webhook)
 
 skinparam nodesep 60
 skinparam ranksep 80
 
 System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
-System_Ext(render, "Render", "Health checks of the web service")
+Person_Ext(checker, "Health check caller", "Developer or an external uptime monitor; Supabase does not run health checks itself")
 
-Container_Boundary(app, "HTTP application (Node.js + Hono)") {
-  Component(index, "index.mjs", "Entry point", "serve on PORT, then setWebhook(public URL + /telegram/webhook); if setWebhook fails, logs the error and keeps serving")
+Container_Boundary(app, "Edge Function telegram-webhook (Deno, TypeScript)") {
+  Component(index, "index.ts", "Entry point, withSupabase with auth 'none'", "On worker start logs missing required configuration. Routes by path: .../health → healthRouter; .../telegram-webhook → POST only (otherwise 405), checks the secret (otherwise 401), parses the update, calls route(update), after the secret check always answers 200 and logs errors, so Telegram does not resend the update; any other path → 404 Not Found")
 
-  Component(httpApp, "httpApp", "presentation, Hono", "Mounts routers with route('/telegram') and route('/health'), unknown path: 404 Not Found")
-  Component(health, "healthRouter", "presentation, Hono sub-router", "GET /: 200 { status: 'ok' }; no secret, no use case, no external calls")
-  Component(router, "telegramWebhookRouter", "presentation, Hono sub-router", "POST /webhook: checks the secret (otherwise 401), handles edited messages like new ones (reply to the edited one), splits the text into a command and an argument, parses the argument into typed values (null if missing or unparsable), picks a use case; after the secret check always answers 200 and logs errors, so Telegram does not resend the update")
+  Component(health, "healthRouter", "presentation", "handle(req): GET → 200 { status: 'ok' }, other methods → 405; no secret, no use case, no external calls")
+  Component(router, "telegramWebhookRouter", "presentation", "route(update): handles edited messages like new ones (reply to the edited one), sends a private message without text to the default reply, splits the text into a command and an argument, parses the argument into typed values (null if missing or unparsable), picks a use case")
 
   Component(start, "startUseCase", "application", "Scenario /start: greeting. See component-simple-replies")
   Component(unknown, "unknownCommandUseCase", "application", "Default reply with the list of commands. See component-simple-replies")
@@ -25,15 +24,13 @@ Container_Boundary(app, "HTTP application (Node.js + Hono)") {
   Component(getDog, "getDogPhotoUseCase", "application", "Scenario /dog: random dog photo. See component-dog")
   Component(translate, "translateTextUseCase", "application", "Scenario /translate: translation from Russian into English. See component-translate")
 
-  Component(telegramClient, "telegramApiClient", "adapters", "getUpdates, sendMessage, sendPhoto (with or without a caption), setWebhook; can send a reply to a given message")
+  Component(telegramClient, "telegramApiClient", "adapters", "sendMessage, sendPhoto (with or without a caption); can send a reply to a given message. setWebhook is used by the set-webhook function, see component-set-webhook")
 }
 
-Rel_D(telegram, httpApp, "POST /telegram/webhook", "HTTPS")
-Rel_R(index, httpApp, "serve({ fetch: httpApp.fetch })")
-Rel_D(index, telegramClient, "setWebhook(webhookUrl)")
-Rel_D(httpApp, router, "route('/telegram')")
-Rel_D(httpApp, health, "route('/health')")
-Rel_D(render, httpApp, "GET /health", "HTTPS")
+Rel_D(telegram, index, "POST /functions/v1/telegram-webhook", "HTTPS")
+Rel_D(checker, index, "GET /functions/v1/telegram-webhook/health", "HTTPS")
+Rel_D(index, health, "handle(req)")
+Rel_D(index, router, "route(update)")
 
 Rel_D(router, start, "/start")
 Rel_D(router, unknown, "anything else")

@@ -11,7 +11,7 @@ answers:
   - как подключается WeatherAPI.com и где хранится API-ключ
   - по каким критериям приёмки проверяется доработка «погода»
 related: [docs/specs/01-currency-exchange.md]
-source_files: [src/application/get-weather-use-case.mjs, src/adapters/weather-api-client.mjs, src/presentation/get-weather-presenter.mjs]
+source_files: [supabase/src/application/get-weather-use-case.ts, supabase/src/adapters/weather-api-client.ts, supabase/src/presentation/get-weather-presenter.ts]
 last_reviewed: 2026-12-22
 ---
 # ТЗ: Telegram-бот — погода в городе

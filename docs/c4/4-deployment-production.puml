@@ -3,14 +3,19 @@
 
 title DuckSuperQuackBot: Deployment (production)
 
-Deployment_Node(github, "GitHub", "Git hosting") {
-  Container_Ext(repo, "DuckSuperQuackBot repository", "Git, branch week2", "Source code and render.yaml (Blueprint)")
+Deployment_Node(mac, "Developer's MacBook", "macOS") {
+  Container_Ext(cli, "Supabase CLI", "supabase functions deploy", "Bundles each function together with the shared code it imports from supabase/src and uploads it; deploys are manual, a push does not deploy")
 }
 
-Deployment_Node(render, "Render", "render.com, free plan") {
-  Container_Ext(lb, "Render HTTPS endpoint", "*.onrender.com", "Terminates TLS and forwards requests to the service")
-  Deployment_Node(service, "Web service duck-super-quack-bot", "Node.js 24, one instance") {
-    Container(app, "HTTP application", "Hono, @hono/node-server", "Listens on port 10000; built with pnpm install --frozen-lockfile")
+Deployment_Node(github, "GitHub", "Git hosting") {
+  Container_Ext(repo, "DuckSuperQuackBotV1 repository", "Git, branch week3", "Source code; not connected to deploys")
+}
+
+Deployment_Node(supabase, "Supabase", "Supabase Cloud project") {
+  Container_Ext(gateway, "Edge Functions gateway", "<project-ref>.supabase.co/functions/v1", "Terminates TLS, routes /functions/v1/<name>/* to the function; JWT verification is off for both functions (verify_jwt = false)")
+  Deployment_Node(runtime, "Supabase Edge Runtime", "Deno isolates, started on demand") {
+    Container(webhook, "telegram-webhook", "Edge Function, TypeScript", "Bot webhook and GET .../health")
+    Container(setWebhook, "set-webhook", "Edge Function, TypeScript", "Registers the webhook of telegram-webhook")
   }
 }
 
@@ -27,16 +32,20 @@ Deployment_Node(data, "Data services", "Public internet APIs") {
   Container_Ext(workersAi, "Cloudflare Workers AI", "api.cloudflare.com", "Model mistral-small-3.1-24b-instruct, translation from Russian into English, free daily limit")
 }
 
-Rel(repo, service, "Auto-deploy on push to week2", "build and restart")
-Rel(botApi, lb, "Update", "HTTPS POST /telegram/webhook")
-Rel(lb, app, "Forwards the request", "HTTP, port 10000")
-Rel(app, botApi, "setWebhook, sendMessage, sendPhoto", "HTTPS, JSON")
-Rel(app, weather, "GET /v1/current.json", "HTTPS, JSON")
-Rel(app, frankfurter, "GET /v2/rate/{base}/{quote}", "HTTPS, JSON")
-Rel(app, ducks, "GET /api/v2/random", "HTTPS, JSON")
-Rel(app, jokes, "GET /joke/{category}?safe-mode", "HTTPS, JSON")
-Rel(app, dogs, "GET /api/breeds/image/random", "HTTPS, JSON")
-Rel(app, workersAi, "POST /client/v4/accounts/{account}/ai/run/{model}", "HTTPS, JSON")
+Rel(mac, repo, "git push", "HTTPS")
+Rel(cli, runtime, "Deploys telegram-webhook and set-webhook", "Supabase Management API")
+Rel(mac, gateway, "Registers the webhook after a deploy", "HTTPS POST /functions/v1/set-webhook")
+Rel(botApi, gateway, "Update", "HTTPS POST /functions/v1/telegram-webhook")
+Rel(gateway, webhook, "Forwards the request")
+Rel(gateway, setWebhook, "Forwards the request")
+Rel(setWebhook, botApi, "setWebhook", "HTTPS, JSON")
+Rel(webhook, botApi, "sendMessage, sendPhoto", "HTTPS, JSON")
+Rel(webhook, weather, "GET /v1/current.json", "HTTPS, JSON")
+Rel(webhook, frankfurter, "GET /v2/rate/{base}/{quote}", "HTTPS, JSON")
+Rel(webhook, ducks, "GET /api/v2/random", "HTTPS, JSON")
+Rel(webhook, jokes, "GET /joke/{category}?safe-mode", "HTTPS, JSON")
+Rel(webhook, dogs, "GET /api/breeds/image/random", "HTTPS, JSON")
+Rel(webhook, workersAi, "POST /client/v4/accounts/{account}/ai/run/{model}", "HTTPS, JSON")
 Rel(botApi, ducks, "Downloads the photo by URL", "HTTPS")
 Rel(botApi, dogs, "Downloads the photo by URL", "HTTPS")
 

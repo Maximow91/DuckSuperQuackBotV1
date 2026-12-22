@@ -9,8 +9,8 @@ skinparam ranksep 70
 System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
 System_Ext(workersAi, "Cloudflare Workers AI", "api.cloudflare.com, model mistral-small-3.1-24b-instruct, free daily limit")
 
-Container_Boundary(app, "HTTP application (Node.js + Hono)") {
-  Component(router, "telegramWebhookRouter", "presentation, Hono sub-router", "On /translate passes the text after the command as { text }: edges trimmed, line breaks kept, null if empty; replyToMessageId is the id of an edited message, null for a new one")
+Container_Boundary(app, "Edge Function telegram-webhook (Deno, TypeScript)") {
+  Component(router, "telegramWebhookRouter", "presentation", "On /translate passes the text after the command as { text }: edges trimmed, line breaks kept, null if empty; replyToMessageId is the id of an edited message, null for a new one")
   Component(presenter, "translateTextPresenter", "presentation, presenter", "translated(translation) → flag of Great Britain + translation; textMissing(), textTooLong(), notRussian(), unavailable() → reply text; owns the format hint")
   Component(useCase, "translateTextUseCase", "application", "execute({ chatId, replyToMessageId, text }): checks the business rules (text present, at most 500 characters, at least one Russian letter), gets the translation, sends the reply chosen by the outcome")
   Component(aiClient, "workersAiClient", "adapters", "translate(text) → English translation; owns the model, the instruction with the text in <text> tags and two examples, temperature 0, max_tokens = max(64, text length); throws unless a 2xx with success: true and a non-empty translation in result.response, 20 s timeout")

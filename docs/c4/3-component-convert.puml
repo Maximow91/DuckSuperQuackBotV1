@@ -9,8 +9,8 @@ skinparam ranksep 70
 System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
 System_Ext(frankfurter, "Frankfurter", "api.frankfurter.dev")
 
-Container_Boundary(app, "HTTP application (Node.js + Hono)") {
-  Component(router, "telegramWebhookRouter", "presentation, Hono sub-router", "On /convert parses '<amount> <from> <to>' (12,5 → 12.5, codes in upper case, null if unparsable) into { amount, fromCurrency, toCurrency }; replyToMessageId is the id of an edited message, null for a new one")
+Container_Boundary(app, "Edge Function telegram-webhook (Deno, TypeScript)") {
+  Component(router, "telegramWebhookRouter", "presentation", "On /convert parses '<amount> <from> <to>' (12,5 → 12.5, codes in upper case, null if unparsable) into { amount, fromCurrency, toCurrency }; replyToMessageId is the id of an edited message, null for a new one")
   Component(presenter, "convertCurrencyPresenter", "presentation, presenter", "converted(...), invalidRequest(), tooLarge(), unknownCurrency({ base, quote }), unavailable() → reply text; owns the format hint and number formatting")
   Component(useCase, "convertCurrencyUseCase", "application", "execute({ chatId, replyToMessageId, amount, fromCurrency, toCurrency }): checks business rules (amount above zero and within the limit), gets the rate, multiplies, sends the reply chosen by the outcome")
   Component(frankfurterClient, "frankfurterApiClient", "adapters", "getRate(base, quote) → { rate, date }, null if the currency is unknown (422) or has no rate (404)")

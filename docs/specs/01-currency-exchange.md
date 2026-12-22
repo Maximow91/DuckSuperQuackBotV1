@@ -11,7 +11,7 @@ answers:
   - откуда бот берёт курс валют и что делать, если сервис курсов недоступен
   - по каким критериям приёмки проверяется доработка «конвертация валют»
 related: [docs/specs/02-weather.md]
-source_files: [src/presentation/telegram-webhook-router.mjs, src/application/start-use-case.mjs, src/application/convert-currency-use-case.mjs, src/application/unknown-command-use-case.mjs, src/adapters/frankfurter-api-client.mjs]
+source_files: [supabase/src/presentation/telegram-webhook-router.ts, supabase/src/application/start-use-case.ts, supabase/src/application/convert-currency-use-case.ts, supabase/src/application/unknown-command-use-case.ts, supabase/src/adapters/frankfurter-api-client.ts]
 last_reviewed: 2026-12-22
 ---
 # ТЗ: Telegram-бот — команды и конвертация валют

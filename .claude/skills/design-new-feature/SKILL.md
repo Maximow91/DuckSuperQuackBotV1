@@ -46,7 +46,7 @@ description: Проектирует новую фичу бота DuckSuperQuackB
 - Диаграммы показывают **целевое состояние** по ТЗ и use case диаграммам, даже если код его ещё не догнал.
 - Архитектура и имена — по `AGENTS.md`:
   - новый сценарий → новый `...UseCase` в application;
-  - **имена use case совпадают строго** во всех местах: `UC_ConvertCurrency` ↔ `uc-convert-currency.puml` ↔ `convertCurrencyUseCase` ↔ `convert-currency-use-case.mjs`. Если use case уже есть в коде, главное — имя из кода: переименуй use case диаграмму (файл и `@startuml`, с `-before` копией), а не компонент на C4. Для нового сценария имя задаёт use case диаграмма, код потом называется так же;
+  - **имена use case совпадают строго** во всех местах: `UC_ConvertCurrency` ↔ `uc-convert-currency.puml` ↔ `convertCurrencyUseCase` ↔ `convert-currency-use-case.ts`. Если use case уже есть в коде, главное — имя из кода: переименуй use case диаграмму (файл и `@startuml`, с `-before` копией), а не компонент на C4. Для нового сценария имя задаёт use case диаграмма, код потом называется так же;
   - новый внешний сервис → новый `...Client` в adapters;
   - зависимости только сверху вниз, без портов и dependency inversion.
 - Удалённое по ТЗ поведение убирай с диаграмм (например, эхо-ответ).

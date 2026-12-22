@@ -11,7 +11,7 @@ answers:
   - откуда бот берёт фото утки
   - по каким критериям приёмки проверяется доработка «утки»
 related: [docs/specs/01-currency-exchange.md, docs/specs/02-weather.md]
-source_files: [src/application/get-duck-photo-use-case.mjs, src/adapters/duck-api-client.mjs]
+source_files: [supabase/src/application/get-duck-photo-use-case.ts, supabase/src/adapters/duck-api-client.ts]
 last_reviewed: 2026-12-12
 ---
 # ТЗ: Telegram-бот — случайная утка

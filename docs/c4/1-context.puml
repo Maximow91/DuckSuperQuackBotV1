@@ -16,7 +16,7 @@ System_Ext(dogs, "Dog CEO", "Random dog photos, no key")
 System_Ext(workersAi, "Cloudflare Workers AI", "Language model Mistral Small 3.1, translates Russian into English, free daily limit")
 
 Rel(user, telegram, "Sends a command, receives the reply", "Telegram client")
-Rel(telegram, bot, "Delivers the update", "HTTPS POST /telegram/webhook")
+Rel(telegram, bot, "Delivers the update", "HTTPS POST /functions/v1/telegram-webhook")
 Rel(bot, telegram, "Registers the webhook, sends messages and photos", "HTTPS, Bot API")
 Rel(bot, weather, "Gets the current weather", "HTTPS, JSON")
 Rel(bot, frankfurter, "Gets the rate between two currencies and its date", "HTTPS, JSON")

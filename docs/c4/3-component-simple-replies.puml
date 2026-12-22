@@ -8,8 +8,8 @@ skinparam ranksep 70
 
 System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
 
-Container_Boundary(app, "HTTP application (Node.js + Hono)") {
-  Component(router, "telegramWebhookRouter", "presentation, Hono sub-router", "On /start passes the sender's first name (null for a group or channel sender); unknown commands, plain text and private messages without text go to the default reply; replyToMessageId is the id of an edited message, null for a new one")
+Container_Boundary(app, "Edge Function telegram-webhook (Deno, TypeScript)") {
+  Component(router, "telegramWebhookRouter", "presentation", "On /start passes the sender's first name (null for a group or channel sender); unknown commands, plain text and private messages without text go to the default reply; replyToMessageId is the id of an edited message, null for a new one")
   Component(startPresenter, "startPresenter", "presentation, presenter", "greeting(firstName) → greeting with examples of /convert, /weather, /duck, /joke, /dog and /translate")
   Component(unknownPresenter, "unknownCommandPresenter", "presentation, presenter", "commandList() → the list of commands without /start")
   Component(start, "startUseCase", "application", "execute({ chatId, replyToMessageId, firstName }): sends the greeting")

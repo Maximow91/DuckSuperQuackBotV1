@@ -1,0 +1,22 @@
+@startuml component-set-webhook
+!include <C4/C4_Component>
+
+title DuckSuperQuackBot: Components, Edge Function set-webhook
+
+skinparam nodesep 60
+skinparam ranksep 70
+
+Person(developer, "Developer", "Calls the function once after a deploy or after changing the public URL")
+System_Ext(telegram, "Telegram Bot API", "api.telegram.org, stores the webhook address and the secret")
+
+Container_Boundary(app, "Edge Function set-webhook (Deno, TypeScript)") {
+  Component(index, "index.ts", "Entry point, withSupabase with auth 'none'", "POST only (otherwise 405). If required configuration is missing, answers 500 with the list and does not call Telegram. Otherwise registers public URL + /functions/v1/telegram-webhook and answers 200 with the webhook URL and the Telegram response; a network error or timeout → 502")
+  Component(telegramClient, "telegramApiClient", "adapters", "setWebhook(webhookUrl): sends the URL and the secret_token, returns the Telegram response as is ({ ok, result, description }), throws on a network error or timeout")
+}
+
+Rel(developer, index, "POST /functions/v1/set-webhook", "HTTPS")
+Rel(index, telegramClient, "setWebhook(webhookUrl)")
+Rel(telegramClient, telegram, "setWebhook", "HTTPS, JSON")
+
+SHOW_LEGEND()
+@enduml
