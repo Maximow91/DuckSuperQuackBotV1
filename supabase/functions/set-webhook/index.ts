@@ -21,7 +21,7 @@ async function handleRequest(req: Request): Promise<Response> {
     return Response.json(
       {
         message:
-          "Missing environment variables. Set them with `supabase secrets set` and call again.",
+          "Missing environment variables. Locally: add them to supabase/functions/.env and restart functions serve. In the cloud: supabase secrets set, no redeploy needed. Then call again.",
         missing,
       },
       { status: 500 },

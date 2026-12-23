@@ -9,7 +9,7 @@ const missing = config.findMissing();
 if (missing.length > 0) {
   console.error(`Missing environment variables: ${missing.join(", ")}`);
   console.error(
-    "Set them with `supabase secrets set` and redeploy the function.",
+    "Locally: add them to supabase/functions/.env and restart functions serve. In the cloud: supabase secrets set, no redeploy needed.",
   );
 }
 
