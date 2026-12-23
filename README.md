@@ -1,6 +1,6 @@
 # DuckSuperQuackBot 🦆
 
-Telegram-бот на Node.js и Hono. Показывает погоду, пересчитывает суммы между валютами, присылает фото уток и собак и шутки, переводит с русского на английский. Апдейты приходят через вебхук. Бот работает на [Render](https://render.com/).
+Telegram-бот на [Supabase Edge Functions](https://supabase.com/docs/guides/functions) (Deno, TypeScript). Показывает погоду, пересчитывает суммы между валютами, присылает фото уток и собак и шутки, переводит с русского на английский. Апдейты приходят через вебхук в функцию `telegram-webhook`.
 
 ## Команды
 
@@ -72,13 +72,13 @@ Telegram-бот на Node.js и Hono. Показывает погоду, пер�
 
 ### Сбой внешнего сервиса
 
-Проверяется локально (см. «Как запустить локально»): в адаптере временно заменить адрес сервиса на несуществующий, перезапустить бота, отправить команду, затем вернуть файл (`git checkout <файл>`). Бот должен ответить сообщением ниже и продолжать отвечать на другие команды.
+Проверяется локально (см. «Как запустить локально»): при запущенном `deno task dev:start` в адаптере временно заменить адрес сервиса на несуществующий и сохранить файл (`functions serve` перезапускает функции при сохранении), отправить команду dev-боту, затем вернуть файл (`git checkout <файл>`). Бот должен ответить сообщением ниже и продолжать отвечать на другие команды.
 
 | № | Что заменить | Отправить | Ожидаемый ответ | ТЗ |
 |---|---|---|---|---|
-| 20 | `baseUrl` в `src/adapters/joke-api-client.mjs` на `https://v2.jokeapi.invalid` | `/joke` | `⚠️ Сервис шуток сейчас недоступен, попробуй позже.` | 04 AC-8 |
-| 21 | `baseUrl` в `src/adapters/dog-api-client.mjs` на `https://dog.ceo.invalid/api` | `/dog` | `⚠️ Сервис с фото собак сейчас недоступен, попробуй позже.` | 05 AC-5 |
-| 22 | `baseUrl` в `src/adapters/workers-ai-client.mjs` на `https://api.cloudflare.invalid/client/v4` | `/translate Привет` | `⚠️ Сервис переводов сейчас недоступен, попробуй позже.` | 06 AC-8 |
+| 20 | `baseUrl` в `supabase/src/adapters/joke-api-client.ts` на `https://v2.jokeapi.invalid` | `/joke` | `⚠️ Сервис шуток сейчас недоступен, попробуй позже.` | 04 AC-8 |
+| 21 | `baseUrl` в `supabase/src/adapters/dog-api-client.ts` на `https://dog.ceo.invalid/api` | `/dog` | `⚠️ Сервис с фото собак сейчас недоступен, попробуй позже.` | 05 AC-5 |
+| 22 | `baseUrl` в `supabase/src/adapters/workers-ai-client.ts` на `https://api.cloudflare.invalid/client/v4` | `/translate Привет` | `⚠️ Сервис переводов сейчас недоступен, попробуй позже.` | 06 AC-8 |
 
 Отказ Telegram отправить фото (`⚠️ Не получилось отправить фото, попробуй ещё раз.`, 05 AC-6) и ответ сервиса не в ожидаемом формате руками не воспроизводятся: они проверены на подменённом `fetch`.
 
@@ -131,17 +131,37 @@ Studio — http://127.0.0.1:54323, функции — `http://127.0.0.1:54321/fu
 
 ## Деплой
 
-Бот развёрнут на Render как web service по Blueprint [render.yaml](render.yaml): https://duck-super-quack-bot.onrender.com
+Бот работает на Supabase в трёх Edge Functions: `telegram-webhook` (вебхук бота), `set-webhook` (регистрирует вебхук) и `health` (проверка, что функции отвечают). Деплой ручной, через Supabase CLI: push в GitHub ничего не деплоит.
 
-- Деплой запускается автоматически при push в ветку, к которой подключён Blueprint. Изменения только в документации (`docs/`, `*.md`, `.claude/`, `.env.example`, `.gitignore`) деплой не запускают.
-- Секреты лежат в Secret File `.env` на Render, в репозитории их нет. `PUBLIC_URL` там — адрес сервиса на Render.
-- [`GET /health`](https://duck-super-quack-bot.onrender.com/health) отвечает `200 {"status":"ok"}`: так видно, что сервис запущен. По этому адресу Render проверяет сервис.
+1. Секреты (один раз и при изменении). Имена — как в [supabase/functions/.env.example](supabase/functions/.env.example), значения — продакшн-бота, `PUBLIC_URL` — `https://<id проекта>.supabase.co`. Функции видят новые секреты сразу, без повторного деплоя:
+
+   ```bash
+   supabase secrets set --env-file <файл с продакшн-значениями>
+   ```
+
+2. Деплой функций:
+
+   ```bash
+   supabase functions deploy health telegram-webhook set-webhook
+   ```
+
+3. Регистрация вебхука продакшн-бота (после смены `PUBLIC_URL` или `WEBHOOK_SECRET`):
+
+   ```bash
+   curl -X POST https://<id проекта>.supabase.co/functions/v1/set-webhook
+   ```
+
+   Ответ — `{"webhookUrl": "…/functions/v1/telegram-webhook", "ok": true, …}`. Если не хватает переменных, функция отвечает `500` со списком `missing`.
+
+4. Проверка: `GET https://<id проекта>.supabase.co/functions/v1/health` отвечает `200 {"status":"ok"}`.
+
+Проверка JWT у всех функций выключена (`verify_jwt: false` в [supabase/config.jsonc](supabase/config.jsonc)): Telegram не умеет присылать JWT. Вебхук защищён секретом в заголовке `X-Telegram-Bot-Api-Secret-Token`.
 
 ## Архитектура
 
-Код лежит в `src/`. Три слоя, зависимости идут сверху вниз: `presentation → application → adapters`. Единственное временное исключение: use case импортирует свой presenter из presentation, чтобы получить текст ответа. Исключение уйдёт с введением инверсии зависимостей.
+Общий код бота лежит в [supabase/src](supabase/src), функции — в [supabase/functions](supabase/functions): каждая функция — точка входа, которая принимает HTTP-запрос и вызывает код из `supabase/src`. Три слоя, зависимости идут сверху вниз: `presentation → application → adapters`. Единственное временное исключение: use case импортирует свой presenter из presentation, чтобы получить текст ответа. Исключение уйдёт с введением инверсии зависимостей.
 
-- `presentation/` принимает вебхук и `GET /health`, разбирает команду и аргументы в значения нужных типов и выбирает use case; presenter'ы формируют тексты ответов;
+- `presentation/` разбирает апдейт Telegram: команду и аргументы в значения нужных типов, выбирает use case; presenter'ы формируют тексты ответов; `healthRouter` отвечает на `GET /health`;
 - `application/` проверяет бизнес-правила, выполняет сценарий и отправляет ответ, текст берёт у своего presenter'а;
 - `adapters/` ходит во внешние API.
 
@@ -149,8 +169,8 @@ C4-диаграммы в формате PlantUML лежат в [docs/c4](docs/c4
 
 - [Context](docs/c4/1-context.puml)
 - [Container](docs/c4/2-container.puml)
-- Component: [обзор](docs/c4/3-component.puml) и срезы по сценариям — [/convert](docs/c4/3-component-convert.puml), [/weather](docs/c4/3-component-weather.puml), [/duck](docs/c4/3-component-duck.puml), [/joke](docs/c4/3-component-joke.puml), [/dog](docs/c4/3-component-dog.puml), [/translate](docs/c4/3-component-translate.puml), [/start и ответ по умолчанию](docs/c4/3-component-simple-replies.puml)
-- [Deployment, production (Render)](docs/c4/4-deployment-production.puml)
-- [Deployment, local development (Cloudflare Tunnel)](docs/c4/4-deployment-local.puml)
+- Component: [обзор](docs/c4/3-component.puml) и срезы по сценариям — [/convert](docs/c4/3-component-convert.puml), [/weather](docs/c4/3-component-weather.puml), [/duck](docs/c4/3-component-duck.puml), [/joke](docs/c4/3-component-joke.puml), [/dog](docs/c4/3-component-dog.puml), [/translate](docs/c4/3-component-translate.puml), [/start и ответ по умолчанию](docs/c4/3-component-simple-replies.puml), [set-webhook](docs/c4/3-component-set-webhook.puml), [health](docs/c4/3-component-health.puml)
+- [Deployment, production (Supabase Cloud)](docs/c4/4-deployment-production.puml)
+- [Deployment, local development (Supabase local stack и Cloudflare Tunnel)](docs/c4/4-deployment-local.puml)
 
 Картинки диаграмм в репозитории не храним. Посмотреть диаграмму можно в превью PlantUML в редакторе или отрендерить её во временную папку: `plantuml -tpng -o /tmp/c4 docs/c4/*.puml` (путь в `-o` нужен абсолютный, иначе картинки окажутся в `docs/c4/`).

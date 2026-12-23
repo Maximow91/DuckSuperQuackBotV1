@@ -4,20 +4,29 @@
 title DuckSuperQuackBot: Deployment (local development)
 
 Deployment_Node(mac, "Developer's MacBook", "macOS, arm64") {
-  Deployment_Node(node, "Node.js", "v20+, pnpm start process") {
-    Container(app, "HTTP application", "Hono, @hono/node-server", "Listens on port 3002")
+  Container(devScript, "dev:start", "Deno script scripts/dev.ts", "Runs the deno.json tasks dev, dev:tunnel, dev:serve and dev:webhook in order, writes the tunnel address as the public URL; Ctrl+C stops the tunnel and functions serve")
+  Deployment_Node(cfd, "cloudflared", "Homebrew, deno task dev:tunnel") {
+    Container(tunnel, "Tunnel agent", "cloudflared", "Quick Tunnel without an account, forwards requests to 127.0.0.1:54321")
   }
-  Deployment_Node(cfd, "cloudflared", "Homebrew, pnpm run tunnel process") {
-    Container(tunnel, "Tunnel agent", "cloudflared", "Quick Tunnel without an account, forwards requests to localhost:3002")
+  Deployment_Node(docker, "Docker", "Supabase local stack, deno task dev") {
+    Container_Ext(gateway, "API gateway", "kong, 127.0.0.1:54321/functions/v1", "Routes /functions/v1/<name> to the function; JWT verification is off for all functions (verify_jwt = false)")
+    Deployment_Node(runtime, "Supabase Edge Runtime", "Deno, deno task dev:serve, reloads on save") {
+      Container(webhook, "telegram-webhook", "Edge Function, TypeScript", "Bot webhook")
+      Container(health, "health", "Edge Function, TypeScript", "GET → 200 { status: 'ok' }")
+      Container(setWebhook, "set-webhook", "Edge Function, TypeScript", "Registers the webhook of telegram-webhook")
+    }
+    Container_Ext(studio, "Studio", "127.0.0.1:54323", "Admin UI and function logs")
+    Container_Ext(logs, "Logs", "logflare, vector", "Collect container logs")
+    ContainerDb_Ext(db, "Postgres", "127.0.0.1:54322", "Required by the stack, stores the logs; the bot does not use it")
   }
 }
 
 Deployment_Node(cf, "Cloudflare", "Global edge network") {
-  Container_Ext(edge, "trycloudflare.com", "Quick Tunnel", "Random HTTPS address, changes on every tunnel start")
+  Container_Ext(edge, "trycloudflare.com", "Quick Tunnel", "Random HTTPS address, changes on every tunnel start; its DNS record appears about 30 s after start")
 }
 
 Deployment_Node(tg, "Telegram", "Telegram cloud") {
-  Container_Ext(botApi, "Bot API", "api.telegram.org", "Stores the webhook address and the secret, delivers updates")
+  Container_Ext(botApi, "Bot API", "api.telegram.org", "Stores the webhook address and the secret of the dev bot, delivers updates")
 }
 
 Deployment_Node(data, "Data services", "Public internet APIs") {
@@ -29,24 +38,36 @@ Deployment_Node(data, "Data services", "Public internet APIs") {
   Container_Ext(workersAi, "Cloudflare Workers AI", "api.cloudflare.com", "Model mistral-small-3.1-24b-instruct, translation from Russian into English, free daily limit")
 }
 
+Rel(devScript, docker, "Starts the stack", "deno task dev")
+Rel(devScript, tunnel, "Starts, reads the tunnel address from its output", "deno task dev:tunnel")
+Rel(devScript, runtime, "Serves the functions with the new public URL", "deno task dev:serve")
+Rel(devScript, edge, "Waits for the tunnel address", "DNS 1.1.1.1")
+Rel(devScript, gateway, "Registers the webhook", "deno task dev:webhook, HTTP POST /functions/v1/set-webhook")
 Rel(tunnel, edge, "Opens the connection from inside", "QUIC, outbound port 7844")
-Rel(botApi, edge, "Update", "HTTPS POST /telegram/webhook")
+Rel(botApi, edge, "Update", "HTTPS POST /functions/v1/telegram-webhook")
 Rel(edge, tunnel, "Passes the request", "over the open connection")
-Rel(tunnel, app, "Forwards the request", "HTTP, localhost:3002")
-Rel(app, botApi, "setWebhook, sendMessage, sendPhoto", "HTTPS, JSON")
-Rel(app, weather, "GET /v1/current.json", "HTTPS, JSON")
-Rel(app, frankfurter, "GET /v2/rate/{base}/{quote}", "HTTPS, JSON")
-Rel(app, ducks, "GET /api/v2/random", "HTTPS, JSON")
-Rel(app, jokes, "GET /joke/{category}?safe-mode", "HTTPS, JSON")
-Rel(app, dogs, "GET /api/breeds/image/random", "HTTPS, JSON")
-Rel(app, workersAi, "POST /client/v4/accounts/{account}/ai/run/{model}", "HTTPS, JSON")
+Rel(tunnel, gateway, "Forwards the request", "HTTP, 127.0.0.1:54321")
+Rel(gateway, webhook, "Forwards the request")
+Rel(gateway, setWebhook, "Forwards the request")
+Rel(gateway, health, "Forwards the request")
+Rel(setWebhook, botApi, "setWebhook", "HTTPS, JSON")
+Rel(webhook, botApi, "sendMessage, sendPhoto", "HTTPS, JSON")
+Rel(webhook, weather, "GET /v1/current.json", "HTTPS, JSON")
+Rel(webhook, frankfurter, "GET /v2/rate/{base}/{quote}", "HTTPS, JSON")
+Rel(webhook, ducks, "GET /api/v2/random", "HTTPS, JSON")
+Rel(webhook, jokes, "GET /joke/{category}?safe-mode", "HTTPS, JSON")
+Rel(webhook, dogs, "GET /api/breeds/image/random", "HTTPS, JSON")
+Rel(webhook, workersAi, "POST /client/v4/accounts/{account}/ai/run/{model}", "HTTPS, JSON")
 Rel(botApi, ducks, "Downloads the photo by URL", "HTTPS")
 Rel(botApi, dogs, "Downloads the photo by URL", "HTTPS")
+Rel(logs, runtime, "Collects function logs")
+Rel(logs, db, "Stores logs")
+Rel(studio, db, "Reads logs and schema")
 
 note as webhookNote
-After each tunnel start, set its address as the public URL and restart the server.
+Telegram keeps one webhook per bot, so local development uses a separate dev bot with its own token. The production bot's webhook on Supabase stays unchanged.
 
-Telegram keeps one webhook per bot, so local development uses a separate dev bot with its own token. The production bot's webhook on Render stays unchanged.
+The tunnel address changes on every start: dev:start writes it as the public URL, starts functions serve with it and registers the webhook again.
 end note
 
 SHOW_LEGEND()
