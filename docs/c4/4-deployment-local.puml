@@ -4,7 +4,7 @@
 title DuckSuperQuackBot: Deployment (local development)
 
 Deployment_Node(mac, "Developer's MacBook", "macOS, arm64") {
-  Container(devScript, "dev:start", "Deno script scripts/dev.ts", "Runs the deno.json tasks dev, dev:tunnel, dev:serve and dev:webhook in order, writes the tunnel address as the public URL; Ctrl+C stops the tunnel and functions serve")
+  Container(devScript, "dev:start", "Deno script scripts/dev.ts", "Runs the deno.json tasks dev, dev:tunnel, dev:serve and dev:webhook in order; writes the tunnel address as the public URL and registers the webhook only if the address changed; Ctrl+C stops the tunnel and functions serve")
   Deployment_Node(cfd, "cloudflared", "Homebrew, deno task dev:tunnel") {
     Container(tunnel, "Tunnel agent", "cloudflared", "Quick Tunnel without an account, forwards requests to 127.0.0.1:54321")
   }
@@ -41,8 +41,8 @@ Deployment_Node(data, "Data services", "Public internet APIs") {
 Rel(devScript, docker, "Starts the stack", "deno task dev")
 Rel(devScript, tunnel, "Starts, reads the tunnel address from its output", "deno task dev:tunnel")
 Rel(devScript, runtime, "Serves the functions with the new public URL", "deno task dev:serve")
-Rel(devScript, edge, "Waits for the tunnel address", "DNS 1.1.1.1")
-Rel(devScript, gateway, "Registers the webhook", "deno task dev:webhook, HTTP POST /functions/v1/set-webhook")
+Rel(devScript, edge, "Waits for a new tunnel address", "DNS 1.1.1.1")
+Rel(devScript, gateway, "Registers the webhook if the tunnel address changed", "deno task dev:webhook, HTTP POST /functions/v1/set-webhook")
 Rel(tunnel, edge, "Opens the connection from inside", "QUIC, outbound port 7844")
 Rel(botApi, edge, "Update", "HTTPS POST /functions/v1/telegram-webhook")
 Rel(edge, tunnel, "Passes the request", "over the open connection")
@@ -67,7 +67,7 @@ Rel(studio, db, "Reads logs and schema")
 note as webhookNote
 Telegram keeps one webhook per bot, so local development uses a separate dev bot with its own token. The production bot's webhook on Supabase stays unchanged.
 
-The tunnel address changes on every start: dev:start writes it as the public URL, starts functions serve with it and registers the webhook again.
+The tunnel address changes on every start: dev:start compares it with the current public URL and, only if it changed, writes the new one and registers the webhook again.
 end note
 
 SHOW_LEGEND()

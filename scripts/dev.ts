@@ -102,16 +102,25 @@ async function startTunnel(): Promise<string> {
   }
 }
 
-// Шаг 3: записывает адрес туннеля в PUBLIC_URL (заменяет строку или добавляет её в конец).
-async function writePublicUrl(publicUrl: string) {
-  step(`Writing PUBLIC_URL to ${envPath}`);
+// Строка PUBLIC_URL=... в supabase/functions/.env.
+const publicUrlPattern = /^PUBLIC_URL=(.*)$/m;
+
+// Шаг 3: сравнивает адрес туннеля с прежним PUBLIC_URL и, если он изменился, записывает новый
+// (заменяет строку или добавляет её в конец). Возвращает true, если адрес изменился.
+async function updatePublicUrl(publicUrl: string): Promise<boolean> {
   const text = await Deno.readTextFile(envPath);
+  const previousUrl = text.match(publicUrlPattern)?.[1].trim() ?? "";
+  if (previousUrl === publicUrl) {
+    step(`PUBLIC_URL in ${envPath} is already the tunnel address`);
+    return false;
+  }
+  step(`Writing PUBLIC_URL to ${envPath}`);
   const line = `PUBLIC_URL=${publicUrl}`;
-  const pattern = /^PUBLIC_URL=.*$/m;
-  const next = pattern.test(text)
-    ? text.replace(pattern, line)
+  const next = publicUrlPattern.test(text)
+    ? text.replace(publicUrlPattern, line)
     : `${text.trimEnd()}\n${line}\n`;
   await Deno.writeTextFile(envPath, next);
+  return true;
 }
 
 // Шаг 4: задача dev:serve — раздаёт функции с перечитанным .env, их логи идут в этот терминал.
@@ -224,10 +233,15 @@ try {
   await ensureEnvFile();
   await startStack();
   const publicUrl = await startTunnel();
-  await writePublicUrl(publicUrl);
+  const isNewUrl = await updatePublicUrl(publicUrl);
   const serve = serveFunctions();
-  await waitForTunnelDns(publicUrl);
-  await setWebhook(publicUrl);
+  // Вебхук регистрируем, только если адрес туннеля изменился: иначе он уже стоит на нём.
+  if (isNewUrl) {
+    await waitForTunnelDns(publicUrl);
+    await setWebhook(publicUrl);
+  } else {
+    step("Tunnel address unchanged, the webhook is already registered");
+  }
   console.log("\n✓ Dev bot is live. Press Ctrl+C to stop.\n");
   // Скрипт работает, пока работает dev:serve; если он завершится сам, гасим и туннель.
   const status = await serve.status;

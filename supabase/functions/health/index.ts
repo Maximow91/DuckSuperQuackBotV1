@@ -1,11 +1,20 @@
-// Setup type definitions for built-in Supabase Runtime APIs
 import "@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "@supabase/server";
-import { healthRouter } from "../../src/presentation/health-router.ts";
+
+function handleRequest(req: Request): Response {
+  if (req.method !== "GET") {
+    return Response.json(
+      { message: "Method Not Allowed" },
+      { status: 405, headers: { Allow: "GET" } },
+    );
+  }
+
+  return Response.json({ status: "ok" });
+}
 
 export default {
   fetch: withSupabase(
     { auth: "none" },
-    (req) => Promise.resolve(healthRouter.handle(req)),
+    (req) => Promise.resolve(handleRequest(req)),
   ),
 };

@@ -1,6 +1,6 @@
 # DuckSuperQuackBot: архитектура бота
 
-Эти правила относятся ко всему проекту. Здесь Telegram-бот на Supabase Edge Functions (Deno, TypeScript): апдейты приходят через вебхук в функцию `telegram-webhook`. Слои и имена повторяют конспект урока «w01-12 Бот на Hono, три слоя»; Hono при переезде на Supabase убран, слои остались. Каждое изменение и каждая новая функция следуют правилам ниже.
+Эти правила относятся ко всему проекту. Здесь Telegram-бот на Supabase Edge Functions (Deno, TypeScript): апдейты приходят через вебхук в функцию `telegram-webhook`. Код разделён на три слоя, правила ниже. Каждое изменение и каждая новая функция следуют этим правилам.
 
 ## Архитектура: урезанная чистая архитектура из трёх слоёв
 
@@ -26,7 +26,6 @@ DuckSuperQuackBotV1/
         ├── config.ts                          config: настройки из переменных окружения, findMissing()
         ├── presentation/
         │   ├── telegram-webhook-router.ts         telegramWebhookRouter: route(update) → разбор и выбор use case
-        │   ├── health-router.ts                   healthRouter: handle(req) → 200 { status: "ok" } или 405
         │   ├── start-presenter.ts                 startPresenter: greeting(firstName) → текст
         │   ├── get-weather-presenter.ts           getWeatherPresenter: currentWeather, cityMissing, cityTooLong, cityNotFound, unavailable → текст
         │   ├── convert-currency-presenter.ts      convertCurrencyPresenter: converted, invalidRequest, tooLarge, unknownCurrency, unavailable → текст
@@ -54,17 +53,17 @@ DuckSuperQuackBotV1/
             └── telegram-api-client.ts             telegramApiClient: getUpdates, sendMessage, sendPhoto, setWebhook
 ```
 
-Presentation — это primary (driving) адаптеры: то, что «пинает» приложение. Раньше пинал Hono, теперь пинает Edge Function. При смене платформы меняются только точки входа в `supabase/functions/` и presentation, `application/` и `adapters/` остаются прежними.
+Presentation — это primary (driving) адаптеры: то, что «пинает» приложение; сейчас его пинает Edge Function. При смене платформы меняются только точки входа в `supabase/functions/` и presentation, `application/` и `adapters/` остаются прежними.
 
 ### Слои
 
 | Слой | Папка | Отвечает за | Импортирует | Не знает про |
 |---|---|---|---|---|
-| Presentation | `supabase/src/presentation/` | разбор апдейта Telegram в значения нужных типов и выбор use case; ответ служебного маршрута `health`; presenter'ы с текстами ответов | use case'ы из application, соседние файлы presentation, `config` | adapters, `fetch`, бизнес-правила |
+| Presentation | `supabase/src/presentation/` | маршрутизация сообщения Telegram и разбор аргументов в значения нужных типов, выбор use case; presenter'ы с текстами ответов. HTTP-запрос не разбирает | use case'ы из application, соседние файлы presentation, `config` | adapters, `fetch`, бизнес-правила |
 | Application | `supabase/src/application/` | сценарии бота: бизнес-правила, выбор исхода, кому и в каком порядке отправить ответ | клиенты из adapters; **временно** свой `...Presenter` из presentation | HTTP, Edge Functions, формат Telegram, тексты ответов |
 | Adapters | `supabase/src/adapters/` | разговор с внешними сервисами: адрес, ключ, формат запроса, статусы, тайм-ауты | `config` | use case'ы, presenter'ы, тексты для пользователя |
 
-Точки входа `supabase/functions/*/index.ts` и `config.ts` — не слои. Функция — точка сборки: принимает HTTP-запрос, проверяет метод и секрет, вызывает presentation и возвращает ответ. `config.ts` — общий объект настроек: его импортирует тот, кому нужно значение.
+Точки входа `supabase/functions/*/index.ts` и `config.ts` — не слои. Функция — точка сборки: разбирает HTTP-запрос (метод, секрет, тело), вызывает presentation и возвращает HTTP-ответ. Весь разбор HTTP живёт в функциях. `config.ts` — общий объект настроек: его импортирует тот, кому нужно значение.
 
 ### Направление зависимостей
 
@@ -73,7 +72,7 @@ Presentation — это primary (driving) адаптеры: то, что «пи�
 - Слой импортирует только слой ровно под собой. Presentation не обращается к adapters напрямую.
 - Нижний слой ничего не знает о верхних и ничего из них не импортирует. **Единственное временное исключение: use case импортирует свой `...Presenter` из presentation** и вызывает его, чтобы получить текст ответа. Presenter — чистые функции: берёт смысл (`converted({...})`, `unavailable()`), возвращает строку, ничего не импортирует из application и adapters и не ходит в сеть. Входные типы presenter описывает сам, а не импортирует из adapters. Исключение уйдёт с введением инверсии зависимостей: presenter станет параметром `execute`. Других импортов снизу вверх не заводим.
 - Импорты внутри одного слоя разрешены. Правило выше запрещает только прыжки через слой и импорты снизу вверх.
-- Точка входа импортирует `config`, presentation и, как раньше `index.mjs`, `telegramApiClient` из adapters (только `set-webhook`: регистрация вебхука — служебное действие, а не сценарий бота). Use case'ы точка входа не вызывает: это делает роутер.
+- Точка входа импортирует `config`, presentation и, только в `set-webhook`, `telegramApiClient` из adapters: регистрация вебхука — служебное действие, а не сценарий бота. Use case'ы точка входа не вызывает: это делает роутер. `health` не импортирует ничего из `supabase/src`: ответ целиком в её `index.ts`.
 - Общий код лежит в `supabase/src/`: три папки слоёв и `config.ts`. Функции импортируют его относительным путём (`../../src/presentation/telegram-webhook-router.ts`); Supabase CLI при деплое включает эти файлы в бандл функции. В документации Supabase общий код описан в `supabase/functions/_shared`, наш вариант с `supabase/src` проверен по исходникам CLI и деплоем.
 - **Без dependency inversion.** Никаких интерфейсов, портов, передачи зависимостей параметрами или фабрик. Верхний слой импортирует нижний объект по имени и вызывает его напрямую.
 
@@ -112,7 +111,6 @@ Presentation — это primary (driving) адаптеры: то, что «пи�
 - для `/start` роутер передаёт имя отправителя (`from.first_name`); если сообщение отправлено от имени группы или канала (есть `sender_chat`) или имени нет, передаёт `null`;
 - неизвестная команда и обычный текст идут в `unknownCommandUseCase`;
 - роутер вызывает только use case, presenter'ы не вызывает;
-- `healthRouter.handle(req)` отвечает `200 { status: "ok" }` на `GET` и `405` с заголовком `Allow: GET` на остальные методы, сам, без use case'а: это служебный маршрут, а не сценарий бота;
 - **presenter** (`...Presenter`) — единственное место с текстами ответов бота, эмодзи, форматом чисел и подсказками формата команд (русский текст из ТЗ); один presenter на один use case, объект с методами по исходам. Методы обращаются к своему объекту по имени (`convertCurrencyPresenter.formatHint`).
 
 ### Именование
@@ -120,12 +118,12 @@ Presentation — это primary (driving) адаптеры: то, что «пи�
 | Роль | Объект (camelCase) | Файл (kebab-case) |
 |---|---|---|
 | Edge Function | — | `supabase/functions/telegram-webhook/index.ts` |
-| Presentation, роутер | `telegramWebhookRouter`, `healthRouter` | `telegram-webhook-router.ts`, `health-router.ts` |
+| Presentation, роутер | `telegramWebhookRouter` | `telegram-webhook-router.ts` |
 | Presentation, presenter | `convertCurrencyPresenter` | `convert-currency-presenter.ts` |
 | Application | `convertCurrencyUseCase` | `convert-currency-use-case.ts` |
 | Adapters | `telegramApiClient` | `telegram-api-client.ts` |
 
-Суффиксы ролей: `...Router` для роутеров в presentation, `...Presenter` для текстов ответов в presentation, `...UseCase` в application, `...Client` в adapters. Главный метод use case — `execute`, роутера апдейтов — `route`, роутера HTTP-запроса — `handle`. Один объект — один файл. Имена папок слоёв: `presentation`, `application`, `adapters`. Имя функции — kebab-case, оно же часть адреса: `/functions/v1/<имя>`.
+Суффиксы ролей: `...Router` для роутеров в presentation, `...Presenter` для текстов ответов в presentation, `...UseCase` в application, `...Client` в adapters. Главный метод use case — `execute`, роутера — `route`. Один объект — один файл. Имена папок слоёв: `presentation`, `application`, `adapters`. Имя функции — kebab-case, оно же часть адреса: `/functions/v1/<имя>`.
 
 Имя use case одинаково на use case диаграмме, на C4 и в коде: `UC_ConvertCurrency` ↔ `uc-convert-currency.puml` ↔ `convertCurrencyUseCase` ↔ `convert-currency-use-case.ts`. Presenter называется так же, как его use case: `convertCurrencyUseCase` ↔ `convertCurrencyPresenter`. Если use case уже есть в коде, под код переименовывается диаграмма; для нового сценария имя задаёт use case диаграмма.
 
@@ -133,7 +131,7 @@ Presentation — это primary (driving) адаптеры: то, что «пи�
 
 - Новый сценарий поведения бота → новый `...UseCase` в `application/` с методом `execute` и парный `...Presenter` в `presentation/` с текстами ответов; команда — новая ветка `switch` в `telegramWebhookRouter`.
 - Новый внешний сервис (другой API, файл, база) → новый `...Client` в `adapters/`.
-- Новый HTTP-адрес → новая Edge Function: `supabase functions new <имя>`, запись в `supabase/config.jsonc` с `verify_jwt: false` (если вызывающая сторона не присылает JWT), свой `deno.json` с точными версиями. Логика ответа — в `...Router` в presentation, `index.ts` только принимает запрос и вызывает его. Имя функции добавить в команду деплоя в `README.md` и на deployment-диаграммы.
+- Новый HTTP-адрес → новая Edge Function: `supabase functions new <имя>`, запись в `supabase/config.jsonc` с `verify_jwt: false` (если вызывающая сторона не присылает JWT), свой `deno.json` с точными версиями. Разбор HTTP-запроса — в её `index.ts`; если функция вызывает сценарий бота, маршрутизация — в `...Router` в presentation. Имя функции добавить в команду деплоя в `README.md` и на deployment-диаграммы.
 - Новая низкоуровневая деталь общения с Telegram (endpoint, content type, JSON, форматирование) → метод `telegramApiClient`. Use case передаёт смысл, а адаптер собирает формат Telegram.
 
 ## Edge Functions
@@ -142,7 +140,7 @@ Presentation — это primary (driving) адаптеры: то, что «пи�
 |---|---|---|---|
 | `telegram-webhook` | `POST` | вебхук бота: проверяет секрет, передаёт апдейт в `telegramWebhookRouter.route` | `200 {}`; `401 { message: "Unauthorized" }` без верного секрета; `405` с `Allow: POST` на другие методы |
 | `set-webhook` | `POST` | регистрирует вебхук: `config.publicUrl` + `/functions/v1/telegram-webhook`, вызывает `telegramApiClient.setWebhook` | `200 { webhookUrl, ok, result, description }` (ответ Telegram как есть, `ok: false` тоже `200`); `500 { message, missing }`, если не хватает переменных; `502`, если Telegram недоступен; `405` с `Allow: POST` |
-| `health` | `GET` | `healthRouter.handle(req)`: показывает, что функции запущены, без секрета, use case'а и внешних сервисов | `200 { status: "ok" }`; `405` с `Allow: GET` |
+| `health` | `GET` | показывает, что функции запущены: ответ целиком в `index.ts`, без секрета, слоёв, use case'а и внешних сервисов | `200 { status: "ok" }`; `405` с `Allow: GET` |
 
 - Каждая функция экспортирует `export default { fetch: withSupabase({ auth: "none" }, handler) }` из `npm:@supabase/server`. Авторизацию мы не используем: Telegram не присылает JWT. Поэтому авторизация выключена на двух уровнях: шлюз Supabase (`verify_jwt: false` в `supabase/config.jsonc`) и код (`auth: "none"`). `withSupabase` требует переменные `SUPABASE_URL` и `SUPABASE_PUBLISHABLE_KEY`: их задают облако и локальный стек, в `.env` их не пишем.
 - Supabase принимает методы `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`; `HEAD` до функции не доходит. Платформа сама health checks не делает: `health` вызывает человек или внешний мониторинг.
@@ -173,7 +171,7 @@ Presentation — это primary (driving) адаптеры: то, что «пи�
 
 ## Вебхук
 
-- Адрес вебхука — `config.publicUrl` + `/functions/v1/telegram-webhook`. Ставит его функция `set-webhook` по `POST`: в облаке после деплоя или смены `PUBLIC_URL` и `WEBHOOK_SECRET`, локально — `deno task dev:start` (задача `dev:webhook`).
+- Адрес вебхука — `config.publicUrl` + `/functions/v1/telegram-webhook`. Ставит его функция `set-webhook` по `POST`: в облаке после деплоя или смены `PUBLIC_URL` и `WEBHOOK_SECRET`, локально — `deno task dev:start` (задача `dev:webhook`), если адрес туннеля изменился.
 - `PUBLIC_URL` — публичный адрес без `/` в конце: в облаке — `https://<id проекта>.supabase.co` (не адрес Dashboard), локально — адрес Cloudflare Quick Tunnel. Адрес туннеля меняется при каждом запуске, `dev:start` вписывает его сам.
 - У Telegram один вебхук на бота, поэтому ботов два: продакшн-бот (токен в секретах Supabase) и отдельный dev-бот для локальной разработки (токен в `supabase/functions/.env`). Локальный запуск ставит вебхук dev-боту и не трогает продакшн-бота. Если запустить локально с продакшн-токеном, вебхук продакшн-бота перейдёт на туннель; вернуть его — `curl -X POST https://<id проекта>.supabase.co/functions/v1/set-webhook`.
 - `telegram-webhook` проверяет заголовок `X-Telegram-Bot-Api-Secret-Token`. Не совпал с `config.webhookSecret` — `401 { message: "Unauthorized" }`.
@@ -207,7 +205,7 @@ Presentation — это primary (driving) адаптеры: то, что «пи�
 ## Локальная разработка
 
 - Нужны Docker, Supabase CLI, Deno и cloudflared. Все команды локальной разработки — задачи в корневом `deno.json`; меняем их только там.
-- `deno task dev:start` (`scripts/dev.ts`) вызывает задачи по имени: `dev` (стек) → `dev:tunnel` (туннель, адрес берётся из его вывода) → запись `PUBLIC_URL` в `supabase/functions/.env` → `dev:serve` (функции с новым `.env`, логи в терминале) → ожидание DNS-записи туннеля через `1.1.1.1` → `dev:webhook` (повторяется, пока Telegram не примет новый адрес). Ctrl+C останавливает туннель и `functions serve`, стек продолжает работать.
+- `deno task dev:start` (`scripts/dev.ts`) вызывает задачи по имени: `dev` (стек) → `dev:tunnel` (туннель, адрес берётся из его вывода) → запись `PUBLIC_URL` в `supabase/functions/.env` → `dev:serve` (функции с новым `.env`, логи в терминале) → ожидание DNS-записи туннеля через `1.1.1.1` → `dev:webhook` (повторяется, пока Telegram не примет новый адрес). Запись `PUBLIC_URL`, ожидание DNS и `dev:webhook` выполняются, только если адрес туннеля отличается от прежнего `PUBLIC_URL`; иначе вебхук уже стоит на нём. Ctrl+C останавливает туннель и `functions serve`, стек продолжает работать.
 - Своих команд, флагов и адресов в `scripts/dev.ts` не заводим: только логика связки задач (путь к `.env`, шаблон адреса туннеля, тайм-ауты).
 - Локальный стек запускается без Auth, Storage, Realtime, imgproxy, Mailpit и Supavisor (`supabase start -x …` в задаче `dev`). Postgres CLI выключить не даёт, он же хранит логи; Studio (`127.0.0.1:54323`) и сбор логов (logflare, vector) оставлены.
 - Новая DNS-запись туннеля появляется примерно через 30 секунд. Системный DNS macOS запоминает отрицательный ответ, поэтому до появления записи адрес туннеля с самого Mac не запрашиваем: `dev:start` ждёт её через публичный DNS. Telegram это не касается.
