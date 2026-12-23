@@ -1,0 +1,24 @@
+{
+  "tasks": {
+    "dev": {
+      "description": "Start the minimal local Supabase stack (db, kong, edge-runtime, studio, logs)",
+      "command": "supabase start -x gotrue,realtime,storage-api,imgproxy,mailpit,supavisor"
+    },
+    "dev:down": {
+      "description": "Stop the local stack, keep data volumes",
+      "command": "supabase stop"
+    },
+    "dev:reset": {
+      "description": "Stop the local stack and delete all data volumes",
+      "command": "supabase stop --no-backup"
+    },
+    "dev:tunnel": {
+      "description": "Open a public Cloudflare quick tunnel to the local API gateway",
+      "command": "cloudflared tunnel --url http://127.0.0.1:54321"
+    },
+    "dev:webhook": {
+      "description": "Register the tunnel address as the Telegram webhook of the dev bot",
+      "command": "curl -X POST http://127.0.0.1:54321/functions/v1/set-webhook"
+    }
+  }
+}
