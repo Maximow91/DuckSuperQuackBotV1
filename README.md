@@ -84,35 +84,50 @@ Telegram-бот на Node.js и Hono. Показывает погоду, пер�
 
 ## Как запустить локально
 
-Нужны Node.js 20.19+ (флаг `--env-file-if-exists` в `pnpm start` появился в 20.19.0), [pnpm](https://pnpm.io/) и [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/).
+Нужны [Docker](https://www.docker.com/), [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started), [Deno](https://deno.com/) и [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/).
 
-1. Установить зависимости:
+> У Telegram один вебхук на бота, поэтому для локальной разработки заведите в @BotFather отдельного dev-бота. С токеном продакшн-бота локальный запуск забрал бы его вебхук; вернуть его — `curl -X POST https://<id проекта>.supabase.co/functions/v1/set-webhook`.
 
-   ```bash
-   pnpm install
-   ```
-
-2. Скопировать шаблон переменных окружения и заполнить значения: токен отдельного dev-бота от @BotFather (см. примечание ниже), секрет вебхука, ключ WeatherAPI.com, идентификатор аккаунта и API-токен Cloudflare Workers AI. Пояснения к каждой переменной — в `.env.example`. Файлы `.env` и `.env.local` в `.gitignore`.
+1. Один раз: скопировать шаблон переменных и заполнить значения (токен dev-бота, секрет вебхука, ключ WeatherAPI.com; Cloudflare — по желанию). Пояснения к каждой переменной — в шаблоне. `PUBLIC_URL` можно оставить пустым: его впишет `dev:start`. Файл `supabase/functions/.env` в `.gitignore`.
 
    ```bash
-   cp .env.example .env.local
+   cp supabase/functions/.env.example supabase/functions/.env
    ```
 
-3. Запустить туннель и скопировать его адрес `https://....trycloudflare.com`:
+2. Запустить всё одной командой:
 
    ```bash
-   pnpm run tunnel
+   deno task dev:start
    ```
 
-4. Вписать адрес туннеля в `PUBLIC_URL` в `.env.local` и во втором терминале запустить бота:
-
-   ```bash
-   pnpm start
+   ```
+   deno task dev:start  (scripts/dev.ts вызывает задачи из deno.json по имени)
+     1. deno task dev          локальный стек (если уже запущен — пропускается)
+     2. deno task dev:tunnel   туннель; адрес https://xxxx.trycloudflare.com скрипт берёт из его вывода
+     3. PUBLIC_URL=<адрес>     записывается в supabase/functions/.env
+     4. deno task dev:serve    функции с новым .env, их логи — в этом терминале
+     5. DNS 1.1.1.1            ждём, пока адрес туннеля появится в публичном DNS (~30 с)
+     6. deno task dev:webhook  вебхук dev-бота → туннель (повторяется, пока Telegram не примет новый адрес)
    ```
 
-   В консоли должно появиться `setWebhook: { ok: true, ... }`. Если какой-то переменной нет, бот сразу остановится и напишет, какой. Адрес туннеля меняется при каждом запуске: его нужно снова вписать в `PUBLIC_URL` и перезапустить бота.
+   В конце появится `✓ Dev bot is live`: можно писать боту. **Ctrl+C** останавливает туннель и `functions serve`, стек Supabase продолжает работать, поэтому следующий запуск быстрее. Адрес туннеля при каждом запуске новый, скрипт обновляет его сам. С самого Mac адрес туннеля может открываться не сразу: системный DNS дольше видит новую запись. Telegram это не мешает.
 
-> У Telegram один вебхук на бота, поэтому для локальной разработки заведите в @BotFather отдельного dev-бота и положите его токен в `.env.local`. Тогда локальный запуск не трогает продакшн-бота на Render. С продакшн-токеном локальный запуск забрал бы его вебхук; вернуть вебхук можно перезапуском сервиса на Render.
+### Команды
+
+Все команды, флаги и адреса — в [deno.json](deno.json): чтобы, например, изменить список выключенных сервисов, достаточно поправить задачу `dev`, и `dev:start` подхватит это сам. Любую задачу можно запустить и вручную.
+
+| Команда | Что делает |
+|---|---|
+| `deno task dev:start` | всё из схемы выше |
+| `deno task dev` | поднять стек: БД, шлюз, Edge Functions, Studio и логи (без Auth, Storage, Realtime) |
+| `deno task dev:down` | остановить стек, данные сохраняются |
+| `deno task dev:reset` | остановить стек и удалить данные |
+| `deno task dev:serve` | раздавать функции с перечитанным `supabase/functions/.env`, логи в терминале |
+| `deno task dev:serve:inspect` | то же, что `dev:serve`, плюс отладчик: `chrome://inspect` → Configure → `127.0.0.1:8083` |
+| `deno task dev:tunnel` | только туннель |
+| `deno task dev:webhook` | вызвать `set-webhook`: вебхук бота → `PUBLIC_URL`, который функции прочитали при запуске |
+
+Studio — http://127.0.0.1:54323, функции — `http://127.0.0.1:54321/functions/v1/<имя>`.
 
 ## Деплой
 
