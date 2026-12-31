@@ -103,16 +103,17 @@ Telegram-бот на [Supabase Edge Functions](https://supabase.com/docs/guides/
    ```
    deno task dev:start  (scripts/dev.ts вызывает задачи из deno.json по имени)
      1. deno task dev          локальный стек (если уже запущен — пропускается)
-     2. deno task dev:tunnel   туннель; адрес https://xxxx.trycloudflare.com скрипт берёт из его вывода
-     3. PUBLIC_URL=<адрес>     записывается в supabase/functions/.env, если адрес изменился
-     4. deno task dev:serve    функции с новым .env, их логи — в этом терминале
-     5. DNS 1.1.1.1            ждём, пока адрес туннеля появится в публичном DNS (~30 с)
-     6. deno task dev:webhook  вебхук dev-бота → туннель (повторяется, пока Telegram не примет новый адрес)
+     2. deno task dev:pgadmin  pgAdmin на http://127.0.0.1:5050 (если не поднялся — запуск продолжается)
+     3. deno task dev:tunnel   туннель; адрес https://xxxx.trycloudflare.com скрипт берёт из его вывода
+     4. PUBLIC_URL=<адрес>     записывается в supabase/functions/.env, если адрес изменился
+     5. deno task dev:serve    функции с новым .env, их логи — в этом терминале
+     6. DNS 1.1.1.1            ждём, пока адрес туннеля появится в публичном DNS (~30 с)
+     7. deno task dev:webhook  вебхук dev-бота → туннель (повторяется, пока Telegram не примет новый адрес)
    ```
 
-   Шаги 5 и 6 выполняются, только если адрес туннеля отличается от прежнего `PUBLIC_URL`: иначе вебхук уже стоит на нём.
+   Шаги 6 и 7 выполняются, только если адрес туннеля отличается от прежнего `PUBLIC_URL`: иначе вебхук уже стоит на нём.
 
-   В конце появится `✓ Dev bot is live`: можно писать боту. **Ctrl+C** останавливает туннель и `functions serve`, стек Supabase продолжает работать, поэтому следующий запуск быстрее. Адрес туннеля при каждом запуске новый, скрипт обновляет его сам. С самого Mac адрес туннеля может открываться не сразу: системный DNS дольше видит новую запись. Telegram это не мешает.
+   В конце появится `✓ Dev bot is live`: можно писать боту. **Ctrl+C** останавливает туннель и `functions serve`, стек Supabase и pgAdmin продолжают работать, поэтому следующий запуск быстрее. Адрес туннеля при каждом запуске новый, скрипт обновляет его сам. С самого Mac адрес туннеля может открываться не сразу: системный DNS дольше видит новую запись. Telegram это не мешает.
 
 ### Команды
 
@@ -122,14 +123,18 @@ Telegram-бот на [Supabase Edge Functions](https://supabase.com/docs/guides/
 |---|---|
 | `deno task dev:start` | всё из схемы выше |
 | `deno task dev` | поднять стек: БД, шлюз, Edge Functions, Studio и логи (без Auth, Storage, Realtime) |
-| `deno task dev:down` | остановить стек, данные сохраняются |
-| `deno task dev:reset` | остановить стек и удалить данные |
+| `deno task dev:down` | остановить pgAdmin и стек, данные сохраняются |
+| `deno task dev:reset` | остановить pgAdmin и стек и удалить данные, включая настройки pgAdmin |
+| `deno task dev:pgadmin` | (пере)запустить pgAdmin на http://127.0.0.1:5050; стек должен быть запущен |
+| `deno task dev:pgadmin:down` | остановить pgAdmin, его настройки сохраняются |
 | `deno task dev:serve` | раздавать функции с перечитанным `supabase/functions/.env`, логи в терминале |
 | `deno task dev:serve:inspect` | то же, что `dev:serve`, плюс отладчик: `chrome://inspect` → Configure → `127.0.0.1:8083` |
 | `deno task dev:tunnel` | только туннель |
 | `deno task dev:webhook` | вызвать `set-webhook`: вебхук бота → `PUBLIC_URL`, который функции прочитали при запуске |
 
 Studio — http://127.0.0.1:54323, функции — `http://127.0.0.1:54321/functions/v1/<имя>`.
+
+pgAdmin — http://127.0.0.1:5050, без входа. Сервер **Duck local** уже в дереве слева; при первом подключении pgAdmin спросит пароль базы: `postgres`, отметить **Save password**. Studio и pgAdmin смотрят в одну и ту же локальную базу.
 
 ## Деплой
 

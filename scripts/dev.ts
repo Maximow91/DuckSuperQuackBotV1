@@ -1,6 +1,6 @@
 // Локальный запуск dev-бота одной командой: deno task dev:start.
 // Скрипт сам ничего не запускает напрямую: он вызывает задачи из deno.json по имени
-// (dev, dev:tunnel, dev:serve, dev:webhook) и связывает их результаты.
+// (dev, dev:pgadmin, dev:tunnel, dev:serve, dev:webhook) и связывает их результаты.
 // Команды, флаги и адреса правятся только в deno.json. Порядок шагов — в конце файла.
 
 // Файл с переменными окружения, который читают локальные Edge Functions.
@@ -54,6 +54,16 @@ async function startStack() {
   const status = await task("dev").spawn().status;
   if (!status.success) {
     throw new Error("deno task dev failed");
+  }
+}
+
+// Шаг 1а: задача dev:pgadmin — поднимает pgAdmin в сети стека (сеть появляется после шага 1).
+// pgAdmin нужен только для просмотра базы, поэтому его сбой не останавливает запуск бота.
+async function startPgAdmin() {
+  step("Starting pgAdmin (deno task dev:pgadmin)");
+  const status = await task("dev:pgadmin").spawn().status;
+  if (!status.success) {
+    console.error("  ✗ pgAdmin did not start, continuing without it");
   }
 }
 
@@ -205,14 +215,14 @@ async function setWebhook(publicUrl: string) {
   }
 }
 
-// Останавливает dev:tunnel и dev:serve и завершает скрипт; стек Supabase продолжает работать.
+// Останавливает dev:tunnel и dev:serve и завершает скрипт; стек Supabase и pgAdmin продолжают работать.
 async function shutdown(code: number) {
   if (stopping) {
     return;
   }
   stopping = true;
   console.log(
-    "\n▶ Stopping dev:tunnel and dev:serve (the stack keeps running)",
+    "\n▶ Stopping dev:tunnel and dev:serve (the stack and pgAdmin keep running)",
   );
   for (const child of children) {
     try {
@@ -232,6 +242,7 @@ Deno.addSignalListener("SIGINT", () => shutdown(0));
 try {
   await ensureEnvFile();
   await startStack();
+  await startPgAdmin();
   const publicUrl = await startTunnel();
   const isNewUrl = await updatePublicUrl(publicUrl);
   const serve = serveFunctions();

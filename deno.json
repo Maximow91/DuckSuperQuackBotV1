@@ -1,7 +1,7 @@
 {
   "tasks": {
     "dev:start": {
-      "description": "Run dev, dev:tunnel, dev:serve and dev:webhook in order: the dev bot answers from this machine",
+      "description": "Run dev, dev:pgadmin, dev:tunnel, dev:serve and dev:webhook in order: the dev bot answers from this machine",
       "command": "deno run --allow-run=deno --allow-read=supabase/functions/.env --allow-write=supabase/functions/.env --allow-net scripts/dev.ts"
     },
     "dev": {
@@ -9,12 +9,20 @@
       "command": "supabase start -x gotrue,realtime,storage-api,imgproxy,mailpit,supavisor"
     },
     "dev:down": {
-      "description": "Stop the local stack, keep data volumes",
-      "command": "supabase stop"
+      "description": "Stop pgAdmin and the local stack, keep data volumes",
+      "command": "deno task dev:pgadmin:down ; supabase stop"
     },
     "dev:reset": {
-      "description": "Stop the local stack and delete all data volumes",
-      "command": "supabase stop --no-backup"
+      "description": "Stop pgAdmin and the local stack and delete all data volumes, pgAdmin settings included",
+      "command": "deno task dev:pgadmin:down ; docker volume rm duck_pgadmin_data &> /dev/null ; supabase stop --no-backup"
+    },
+    "dev:pgadmin": {
+      "description": "Start pgAdmin in the local stack network at http://127.0.0.1:5050 (recreates the container, keeps settings)",
+      "command": "docker rm -f duck_pgadmin &> /dev/null ; docker run -d --rm --name duck_pgadmin --network supabase_network_DuckSuperQuackBotV1 -p 127.0.0.1:5050:80 -e PGADMIN_DEFAULT_EMAIL=dev@example.com -e PGADMIN_DEFAULT_PASSWORD=dev -e PGADMIN_CONFIG_SERVER_MODE=False -e PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED=False -v duck_pgadmin_data:/var/lib/pgadmin -v ./supabase/pgadmin/servers.json:/pgadmin4/servers.json:ro dpage/pgadmin4:9.20.0 > /dev/null && echo 'pgAdmin: http://127.0.0.1:5050'"
+    },
+    "dev:pgadmin:down": {
+      "description": "Stop and remove the pgAdmin container, keep its settings volume",
+      "command": "docker rm -f duck_pgadmin &> /dev/null ; echo 'pgAdmin stopped'"
     },
     "dev:serve": {
       "description": "Serve Edge Functions with a fresh supabase/functions/.env and show their logs",

@@ -4,7 +4,7 @@
 title DuckSuperQuackBot: Deployment (local development)
 
 Deployment_Node(mac, "Developer's MacBook", "macOS, arm64") {
-  Container(devScript, "dev:start", "Deno script scripts/dev.ts", "Runs the deno.json tasks dev, dev:tunnel, dev:serve and dev:webhook in order; writes the tunnel address as the public URL and registers the webhook only if the address changed; Ctrl+C stops the tunnel and functions serve")
+  Container(devScript, "dev:start", "Deno script scripts/dev.ts", "Runs the deno.json tasks dev, dev:pgadmin, dev:tunnel, dev:serve and dev:webhook in order; writes the tunnel address as the public URL and registers the webhook only if the address changed; Ctrl+C stops the tunnel and functions serve")
   Deployment_Node(cfd, "cloudflared", "Homebrew, deno task dev:tunnel") {
     Container(tunnel, "Tunnel agent", "cloudflared", "Quick Tunnel without an account, forwards requests to 127.0.0.1:54321")
   }
@@ -16,6 +16,7 @@ Deployment_Node(mac, "Developer's MacBook", "macOS, arm64") {
       Container(setWebhook, "set-webhook", "Edge Function, TypeScript", "Registers the webhook of telegram-webhook")
     }
     Container_Ext(studio, "Studio", "127.0.0.1:54323", "Admin UI and function logs")
+    Container_Ext(pgadmin, "pgAdmin", "dpage/pgadmin4, 127.0.0.1:5050, deno task dev:pgadmin", "Database admin UI in the stack network, desktop mode without login; the server comes from supabase/pgadmin/servers.json")
     Container_Ext(logs, "Logs", "logflare, vector", "Collect container logs")
     ContainerDb_Ext(db, "Postgres", "127.0.0.1:54322", "Required by the stack, stores the logs; the bot does not use it")
   }
@@ -39,6 +40,7 @@ Deployment_Node(data, "Data services", "Public internet APIs") {
 }
 
 Rel(devScript, docker, "Starts the stack", "deno task dev")
+Rel(devScript, pgadmin, "Starts after the stack", "deno task dev:pgadmin")
 Rel(devScript, tunnel, "Starts, reads the tunnel address from its output", "deno task dev:tunnel")
 Rel(devScript, runtime, "Serves the functions with the new public URL", "deno task dev:serve")
 Rel(devScript, edge, "Waits for a new tunnel address", "DNS 1.1.1.1")
@@ -63,6 +65,7 @@ Rel(botApi, dogs, "Downloads the photo by URL", "HTTPS")
 Rel(logs, runtime, "Collects function logs")
 Rel(logs, db, "Stores logs")
 Rel(studio, db, "Reads logs and schema")
+Rel(pgadmin, db, "Queries", "Postgres protocol, supabase_db_DuckSuperQuackBotV1:5432")
 
 note as webhookNote
 Telegram keeps one webhook per bot, so local development uses a separate dev bot with its own token. The production bot's webhook on Supabase stays unchanged.
